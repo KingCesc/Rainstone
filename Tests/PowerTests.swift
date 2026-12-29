@@ -250,6 +250,56 @@ func testPower() throws {
 
     do {
         let initial = game
+        power("TAG_CHANGE Entity=GameEntity tag=STEP value=MAIN_READY")
+        show(6, "CORE_EX1_162", "HAND")
+        power("tag=COST value=2")
+        create(11, 2, "SECRET", "TLC_EVENT_400")
+        create(12, 2, "HAND", "CORE_EX1_162")
+        power("tag=CARDTYPE value=MINION")
+        power("tag=CREATOR value=11")
+        power("tag=COST value=2")
+        for tag in ["MODULAR_ENTITY_PART_1 value=61298", "MODULAR_ENTITY_PART_2 value=69668",
+                    "ATK value=5", "HEALTH value=7", "COST value=6", "OVERRIDECARDNAME value=46119", "ZOMBEAST value=1"] {
+            power("TAG_CHANGE Entity=12 tag=\(tag) DEF CHANGE")
+            power("TAG_CHANGE Entity=12 tag=\(tag)")
+        }
+        power("TAG_CHANGE Entity=12 tag=COST value=3")
+        func friendly(_ options: OverlayOptions = OverlayOptions()) -> Side {
+            let match = Match(game: game, deck: nil, time: "")
+            return Board(state: TrackerState(live: match), catalog: catalog, manual: nil, options: options).friendly
+        }
+        var ordered = OverlayOptions()
+        ordered.enabled.insert(.handOrder)
+        for side in [friendly(), friendly(ordered)] {
+            let wolf = side.handCards.first { $0.id == "CORE_EX1_162" }!
+            precondition(wolf.count == 1 && wolf.name == "恐狼前锋" && wolf.cost == 2 && wolf.costChange == 0)
+            let row = side.handCards.first { $0.name.contains("僵尸兽") }!
+            precondition(row.name.contains("5/7") && row.cost == 3 && row.costChange == -3)
+            precondition(side.extras.contains { $0.id == row.id && $0.name == row.name && $0.cost == 3 && $0.costChange == -3 })
+            let card = side.zombeasts[row.id]!
+            precondition(card.cost == 3 && card.attack == 5 && card.health == 7)
+            precondition(card.text.contains("风怒") && card.text.contains("相邻"))
+        }
+        let hand = game.replaySide(friendly: true).hand
+        let saved = try JSONDecoder().decode([ReplayUnit].self, from: JSONEncoder().encode(hand))
+        let reward = saved.first { $0.id == 12 }!
+        precondition(reward.card == Zombeast.token && reward.zombeast?.resolve(in: catalog).card == friendly().zombeasts.values.first)
+        power("TAG_CHANGE Entity=12 tag=ZONE value=PLAY")
+        power("TAG_CHANGE Entity=12 tag=COST value=3")
+        let field = friendly().field.first!
+        precondition(field.name.contains("僵尸兽") && field.name.contains("5/7") && field.cost == 3 && field.costChange == -3)
+        power("TAG_CHANGE Entity=12 tag=COST value=6")
+        let restored = friendly().field.first!
+        precondition(restored.name == field.name && restored.cost == 6 && restored.costChange == 0)
+        precondition(game.replaySide(friendly: true).field.first?.zombeast?.cost == 6)
+        power("CHANGE_ENTITY - Updating Entity=12 CardID=CS2_182")
+        let changed = friendly()
+        precondition(changed.zombeasts.isEmpty && changed.field.first?.id == "CS2_182")
+        game = initial
+    }
+
+    do {
+        let initial = game
         create(11, 2, "PLAY", "SC_754")
         power("tag=CARDTYPE value=HERO")
         precondition(game.activeHero(friendly: true) == "SC_754" && game.friendlyHero == "HERO_02")
@@ -779,6 +829,32 @@ func testPower() throws {
         power("TAG_CHANGE Entity=181 tag=ZONE value=DECK")
         power("TAG_CHANGE Entity=181 tag=ZONE value=HAND")
         precondition(game.opponentHandDetails.allSatisfy { $0.choiceSource == nil })
+
+        create(183, 1, "PLAY", "TIME_701")
+        create(184, 1, "DECK")
+        create(185, 1, "SETASIDE")
+        let proxy = "  Entities[0]=[entityName=UNKNOWN ENTITY id=185 zone=SETASIDE player=1]"
+        game.consume(options + "id=9 ChoiceType=GENERAL CountMin=1 CountMax=1")
+        game.consume(options + "  Source=[entityName=波涛形塑 id=183 zone=PLAY cardId=TIME_701 player=1]")
+        game.consume(options + proxy)
+        game.consume(chosen + "id=9 EntitiesCount=1")
+        game.consume(chosen + proxy)
+        power("SHOW_ENTITY - Updating Entity=185 CardID=MEND_046")
+        power("tag=CARDTYPE value=MINION")
+        power("tag=ZONE value=GRAVEYARD")
+        precondition(game.opponentGraveyard["MEND_046"] == nil)
+        power("tag=LINKED_ENTITY value=184")
+        power("tag=CREATOR value=183")
+        power("tag=COPIED_FROM_ENTITY_ID value=184")
+        power("TAG_CHANGE Entity=184 tag=ZONE value=HAND")
+        precondition(game.opponentHandDetails.contains { $0.choiceSource == "TIME_701" && $0.card == nil })
+        let drawn = game.replaySide(friendly: false).hand.first { $0.id == 184 }
+        precondition(drawn?.choiceSource == "TIME_701" && drawn?.card == nil)
+        precondition(game.revealed["MEND_046"] == nil && game.opponentGraveyard["MEND_046"] == nil)
+        show(184, "MEND_046", "PLAY")
+        power("tag=CARDTYPE value=MINION")
+        power("TAG_CHANGE Entity=184 tag=ZONE value=GRAVEYARD")
+        precondition(game.revealed["MEND_046"] == 1 && game.opponentGraveyard["MEND_046"] == 1)
         game = initial
     }
     precondition(board.opponentPoolContext.viewingOpponent && board.opponentPoolContext.deck == nil)

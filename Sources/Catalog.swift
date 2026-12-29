@@ -1,6 +1,6 @@
 import Foundation
 
-struct Card {
+struct Card: Equatable {
     static let baseFieldCount = 14
     static let localizedFieldCount = baseFieldCount + 2
 
@@ -20,6 +20,11 @@ struct Card {
     let series: String
     let subtype: String
     let standardSet: Bool
+
+    var nameWithStats: String {
+        guard let attack, let health else { return name }
+        return "\(name) \(attack)/\(health)"
+    }
 
     var rarityName: String {
         switch rarity {

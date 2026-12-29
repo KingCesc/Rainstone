@@ -43,6 +43,32 @@ struct ExtraCard: Equatable {
     var shuffled = false
 }
 
+struct Zombeast: Codable, Equatable {
+    static let token = "ICC_828t"
+
+    let id: String
+    let nameDBF: Int?
+    let parts: [Int]
+    let definedCost: Int?
+    let cost: Int?
+    let attack: Int?
+    let health: Int?
+
+    func resolve(in catalog: Catalog) -> (card: Card, baseCost: Int) {
+        let template = nameDBF.flatMap { catalog.card(dbf: $0) } ?? catalog.card(id: Self.token)
+        let cards = parts.compactMap { catalog.card(dbf: $0) }
+        let combinedCost = cards.count == 2 ? cards[0].cost + cards[1].cost : nil
+        let baseCost = definedCost ?? combinedCost ?? cost ?? 0
+        let card = Card(dbf: template?.dbf ?? 0, id: id, ruleName: template?.ruleName ?? "僵尸兽",
+                        ruleText: cards.map(\.ruleText).joined(separator: "\n"),
+                        name: template?.name ?? L("僵尸兽", "Zombeast"), cost: cost ?? baseCost,
+                        playerClass: "中立", rarity: "", text: cards.map(\.text).joined(separator: "\n"), type: "随从",
+                        attack: attack, health: health, collectible: false, series: "",
+                        subtype: template?.subtype ?? "", standardSet: false)
+        return (card, baseCost)
+    }
+}
+
 struct FrogHint: Equatable {
     let index: Int
     let name: String
@@ -110,6 +136,11 @@ private struct PowerEntity {
     var attached: Int?
     var forged = false
     var cost: Int?
+    var definedCost: Int?
+    var modularPart1: Int?
+    var modularPart2: Int?
+    var overrideName: Int?
+    var zombeastID: String?
     var handAttack: Int?
     var handHealth: Int?
     var position = 0
@@ -132,6 +163,12 @@ private struct PowerEntity {
     var excluded = [String: Int]()
 
     var generated: Bool { initialDeck == nil }
+    var displayCard: String? { zombeastID ?? card }
+    var zombeast: Zombeast? {
+        guard let id = zombeastID else { return nil }
+        return Zombeast(id: id, nameDBF: overrideName, parts: [modularPart1, modularPart2].compactMap { $0 },
+                        definedCost: definedCost, cost: cost, attack: attack, health: health)
+    }
     var boardCard: Bool { type == "MINION" || type == "WEAPON" || type == "LOCATION" }
     var remainingHealth: Int? { health.map { max(0, $0 - damage) } }
     var increasedStats: Bool {
@@ -169,6 +206,11 @@ private struct PowerEntity {
             handAttack = nil
             handHealth = nil
             cost = nil
+            definedCost = nil
+            modularPart1 = nil
+            modularPart2 = nil
+            overrideName = nil
+            zombeastID = nil
             forged = false
             health = nil
             armor = 0
@@ -307,11 +349,21 @@ struct PowerGame {
     var friendlyBoard: [String: Int] { board(localPlayer) }
     var opponentBoard: [String: Int] { board(opponent) }
     var friendlyHand: [String: Int] { hand(localPlayer) }
+
+    var friendlyZombeasts: [String: Zombeast] {
+        guard let localPlayer else { return [:] }
+        var result = [String: Zombeast]()
+        for entity in entities.values where entity.player == localPlayer || entity.extra {
+            if let beast = entity.zombeast { result[beast.id] = beast }
+        }
+        return result
+    }
+
     var friendlyHandSlots: [(card: String, cost: Int?, generated: Bool, openingCoin: Bool)] {
         guard let localPlayer else { return [] }
         return entities.filter { $0.value.player == localPlayer && $0.value.zone == "HAND" }
             .sorted { ($0.value.position, $0.key) < ($1.value.position, $1.key) }
-            .compactMap { _, entity in entity.card.map { ($0, entity.cost, entity.generated, entity.opening == .coin) } }
+            .compactMap { _, entity in entity.displayCard.map { ($0, entity.cost, entity.generated, entity.opening == .coin) } }
     }
 
     func boardSlots(friendly: Bool) -> [(card: String, generated: Bool, order: Int?, isWeapon: Bool)] {
@@ -319,7 +371,8 @@ struct PowerGame {
         return entities.filter { $0.value.player == player && $0.value.zone == "PLAY" && $0.value.boardCard }
             .sorted { ($0.value.position, $0.key) < ($1.value.position, $1.key) }
             .compactMap { _, entity in
-                entity.publicCard.map { ($0, entity.generated, entity.type == "MINION" ? entity.entryOrder : nil, entity.type == "WEAPON") }
+                let card = friendly ? entity.displayCard : entity.publicCard
+                return card.map { ($0, entity.generated, entity.type == "MINION" ? entity.entryOrder : nil, entity.type == "WEAPON") }
             }
     }
     var friendlyTop: [String] { top.compactMap { entities[$0]?.card } }
@@ -391,7 +444,7 @@ struct PowerGame {
             !timeline.contains(id) && !entity.choiceEffect && (entity.extra || (entity.generated && entity.discovered))
         }
         return extras.sorted { $0.key < $1.key }.compactMap { _, entity in
-            guard let card = entity.card, !OpeningCard.isCoin(card),
+            guard let card = entity.displayCard, !OpeningCard.isCoin(card),
                   entity.type != "ENCHANTMENT", entity.type != "HERO_POWER", card != friendlyHero else { return nil }
             return ExtraCard(card: card, creator: entity.creator, discovered: entity.discovered, zone: entity.zone,
                              shuffled: entity.shuffled)
@@ -401,7 +454,7 @@ struct PowerGame {
         guard let localPlayer else { return [:] }
         var costs: [String: Set<Int?>] = [:]
         for entity in entities.values where entity.player == localPlayer && entity.zone == "HAND" {
-            if let card = entity.card { costs[card, default: []].insert(entity.cost) }
+            if let card = entity.displayCard { costs[card, default: []].insert(entity.cost) }
         }
         return costs.compactMapValues { $0.count == 1 ? $0.first ?? nil : nil }
     }
@@ -444,14 +497,15 @@ struct PowerGame {
         var field = [ReplayUnit]()
         var weapon: ReplayUnit?
         for (id, entity) in visible {
+            let beast = friendly ? entity.zombeast : nil
+            let card = beast != nil ? Zombeast.token : (friendly ? entity.card : entity.publicCard)
             if entity.zone == "HAND" {
-                let card = friendly ? entity.card : entity.publicCard
                 hand.append(ReplayUnit(id: id, card: card, cost: card == nil ? nil : entity.cost,
                                        turn: entity.handTurn, opening: friendly && entity.initialDeck != player ? nil : entity.opening,
-                                       choiceSource: friendly ? nil : choiceSource(for: entity)))
+                                       choiceSource: friendly ? nil : choiceSource(for: entity), zombeast: beast))
             } else {
-                let unit = ReplayUnit(id: id, card: entity.publicCard, attack: entity.attack,
-                                      health: entity.remainingHealth, taunt: entity.taunt)
+                let unit = ReplayUnit(id: id, card: card, attack: entity.attack,
+                                      health: entity.remainingHealth, taunt: entity.taunt, zombeast: beast)
                 if entity.type == "WEAPON" { weapon = unit } else { field.append(unit) }
             }
         }
@@ -474,8 +528,12 @@ struct PowerGame {
         let actor = actorID.flatMap { entities[$0] }
         guard let player = value(" player=", in: source).flatMap({ Int($0) }) ?? actor?.player else { return nil }
         let targetID = entityID(target) ?? value(" Target=", in: target).flatMap { Int($0) }
-        let card = value(" cardId=", in: source).map(String.init) ?? actor?.publicCard
-        let defender = value(" cardId=", in: target).map(String.init) ?? targetID.flatMap { entities[$0]?.publicCard }
+        func actionCard(_ text: Substring, _ entity: PowerEntity?) -> String? {
+            if entity?.player == localPlayer, entity?.zombeastID != nil { return Zombeast.token }
+            return value(" cardId=", in: text).map(String.init) ?? entity?.publicCard
+        }
+        let card = actionCard(source, actor)
+        let defender = actionCard(target, targetID.flatMap { entities[$0] })
         let power = type == "HERO_POWER" || actor?.type == "HERO_POWER"
         var powerName: String?
         if power, let start = source.range(of: "entityName=")?.upperBound,
@@ -557,23 +615,24 @@ struct PowerGame {
     private func hand(_ player: Int?, generatedOnly: Bool = false) -> [String: Int] {
         cards(generatedOnly: generatedOnly) { entity, me in
             guard entity.player == player, entity.zone == "HAND" else { return nil }
-            return player == me ? entity.card : entity.publicCard
+            return player == me ? entity.displayCard : entity.publicCard
         }
     }
 
     private func board(_ player: Int?, generatedOnly: Bool = false) -> [String: Int] {
-        cards(generatedOnly: generatedOnly) { entity, _ in
-            entity.player == player && entity.zone == "PLAY" && entity.boardCard ? entity.publicCard : nil
+        cards(generatedOnly: generatedOnly) { entity, me in
+            guard entity.player == player, entity.zone == "PLAY", entity.boardCard else { return nil }
+            return player == me ? entity.displayCard : entity.publicCard
         }
     }
 
     private func graveyard(_ player: Int?, generatedOnly: Bool = false) -> [String: Int] {
-        cards(generatedOnly: generatedOnly) { entity, _ in
+        cards(generatedOnly: generatedOnly) { entity, me in
             guard entity.player == player, entity.zone == "GRAVEYARD", !entity.choiceEffect,
                   !entity.choiceProxy || entity.enteredGame else { return nil }
             switch entity.type {
             case "HERO": return entity.card == player.flatMap({ heroes[$0] }) ? nil : entity.card
-            case "MINION", "SPELL", "WEAPON", "LOCATION": return entity.card
+            case "MINION", "SPELL", "WEAPON", "LOCATION": return player == me ? entity.displayCard : entity.card
             default: return nil
             }
         }
@@ -932,6 +991,7 @@ struct PowerGame {
         } else if choice != nil, event.contains(" Entities["), let id = entityID(event) {
             if event.hasPrefix("DebugPrintEntityChoices()"), entities[id]?.zone == "SETASIDE" {
                 choice?.options.append(id)
+                if let opponent, entities[id]?.player == opponent { entities[id]?.choiceProxy = true }
                 if entities[id]?.hiddenCost == true { entities[id]?.choiceEffect = true }
             } else if readingSelection, let currentChoice = choice, currentChoice.options.contains(id) {
                 choice = nil
@@ -1100,7 +1160,10 @@ struct PowerGame {
             if field != "PLAY", entity.zone != field { entity.playedOn = nil }
             if field == "DECK" { entity.publicCard = nil }
             if field == "PLAY" { entity.publicCard = entity.card }
-            if field == "HAND" || field == "DECK" || field == "PLAY" || field == "SECRET" { entity.enteredGame = true }
+            if field == "HAND" || field == "DECK" || field == "PLAY" || field == "SECRET" {
+                entity.enteredGame = true
+                entity.choiceProxy = false
+            }
             entity.zone = String(field)
         case "tag=ZONE_POSITION": entity.position = Int(field) ?? 0
         case "tag=SPELL_SCHOOL": entity.school = Int(field)
@@ -1140,12 +1203,24 @@ struct PowerGame {
         case "tag=IS_NIGHTMARE_BONUS": entity.choiceEffect = field == "1"
         case "tag=DARK_GIFT_ENTITY":
             if let gift = Int(field), let card = entities[gift]?.card { entity.darkGift = card }
-        case "tag=LINKED_ENTITY": entity.linked = Int(field)
+        case "tag=LINKED_ENTITY":
+            entity.linked = Int(field)
+            if let opponent, entity.player == opponent, entity.choiceProxy, entity.chosen, let source = entity.selectedBy,
+               let target = entity.linked, let original = entities[target], original.player == opponent,
+               original.zone == "DECK" || original.zone == "HAND" {
+                entities[target]?.selectedBy = source
+            }
         case "tag=COPIED_FROM_ENTITY_ID": entity.copiedFrom = Int(field)
         case "tag=WAS_DISCOVER_OPTION": entity.discoverOption = field == "1"
         case "tag=FORGED", numericForgedTag: entity.forged = field == "1"
         case "tag=ATTACHED": entity.attached = Int(field)
-        case "tag=COST": entity.cost = Int(field)
+        case "tag=MODULAR_ENTITY_PART_1": entity.modularPart1 = Int(field)
+        case "tag=MODULAR_ENTITY_PART_2": entity.modularPart2 = Int(field)
+        case "tag=OVERRIDECARDNAME": entity.overrideName = Int(field)
+        case "tag=ZOMBEAST": entity.zombeastID = field == "1" ? "ZOMBEAST/\(id)" : nil
+        case "tag=COST":
+            entity.cost = Int(field)
+            if tag.contains(" DEF CHANGE") { entity.definedCost = entity.cost }
         case "tag=ATK": entity.attack = Int(field)
         case "tag=HEALTH", "tag=DURABILITY": entity.health = Int(field)
         case "tag=ARMOR": entity.armor = Int(field) ?? 0

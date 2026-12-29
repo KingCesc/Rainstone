@@ -429,7 +429,7 @@ final class Ember: NSObject, NSApplicationDelegate, NSWindowDelegate {
         hover: { [weak self] friendly, id in
             guard let self, let screen = self.window.screen else { return }
             let side = friendly ? self.board.friendly : self.board.opponent
-            self.tip.show(id.flatMap { self.catalog.card(id: $0) }, near: self.window.frame,
+            self.tip.show(id.flatMap { side.zombeasts[$0] ?? self.catalog.card(id: $0) }, near: self.window.frame,
                           in: screen.visibleFrame, friendly: !friendly,
                           related: self.page == .decks ? [] : id.flatMap { side.related[$0] } ?? [],
                           catalog: self.options.enabled.contains(.links) ? self.catalog : nil,

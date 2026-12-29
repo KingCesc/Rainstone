@@ -10,6 +10,7 @@ struct ReplayUnit: Codable, Equatable, Identifiable {
     var taunt = false
     var opening: OpeningCard?
     var choiceSource: String?
+    var zombeast: Zombeast?
 
     func handMark(originalIDs: Set<Int>?, coinID: Int? = nil) -> String {
         if turn == 0 && id == coinID { return OpeningCard.coin.mark }

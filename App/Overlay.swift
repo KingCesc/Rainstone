@@ -51,7 +51,7 @@ final class OverlayPanel: NSPanel {
 
 final class CardPreview {
     private let panel = OverlayPanel()
-    private var lastID: String?
+    private var lastCard: Card?
     private var lastRelated = [String]()
     private var lastHand: HandDetail?
     private var lastTargets: CardTargets?
@@ -66,7 +66,7 @@ final class CardPreview {
               hand: HandDetail? = nil, catalog: Catalog? = nil, targets: CardTargets? = nil) {
         guard let card else { hide(); return }
         let showLinks = catalog != nil && hand == nil
-        if lastID != card.id || lastRelated != related || lastHand != hand || targets != lastTargets || showedLinks != showLinks {
+        if lastCard != card || lastRelated != related || lastHand != hand || targets != lastTargets || showedLinks != showLinks {
             let examples = hand?.candidates.prefix(CardTip.exampleCount).compactMap { catalog?.card(id: $0) } ?? []
             let derivatives = showLinks ? catalog?.derivatives[card.id]?.map(\.name) ?? [] : []
             let matches = targets.map { group in
@@ -76,7 +76,7 @@ final class CardPreview {
             }
             panel.render(CardTip(card: card, related: related, hand: hand, examples: examples,
                                  derivatives: derivatives, matches: matches))
-            lastID = card.id
+            lastCard = card
             lastRelated = related
             lastHand = hand
             lastTargets = targets
@@ -187,7 +187,7 @@ final class Overlay {
         let intercept = target == .control && (!state.locked || onLock)
         if panel.ignoresMouseEvents == intercept { panel.ignoresMouseEvents = !intercept }
         if case .card(let id) = target, !state.locked, NSEvent.pressedMouseButtons == 0 {
-            tip.show(catalog?.card(id: id), near: panel.frame, in: bounds, friendly: friendly, related: side.related[id] ?? [],
+            tip.show(side.zombeasts[id] ?? catalog?.card(id: id), near: panel.frame, in: bounds, friendly: friendly, related: side.related[id] ?? [],
                      catalog: options.enabled.contains(.links) ? catalog : nil, targets: side.targets[id])
         } else if !state.locked, NSEvent.pressedMouseButtons == 0, let catalog,
                   let detail = handDetail(at: mouse, cards: side.handDetails) {
