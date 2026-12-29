@@ -1,6 +1,6 @@
 # 雨石安装手册
 
-适用于 macOS 13 及以上版本 · 雨石 2.13.0（构建 46）
+适用于 macOS 13 及以上版本。最新下载仍为稳定版 v2.13.0（构建 46）。如需试用 v3.0.0 测试版（构建 47），请[从源码安装](#从源码安装)。
 
 [返回项目首页](../README.md) · [首次打开未公证的雨石](#首次打开未公证的雨石) · [使用手册](usage.md) · [安装排错](#安装排错)
 
@@ -94,9 +94,9 @@ make run
 
 仅在已确认游戏协议和所在场景允许时使用日志功能。雨石不会自动更改游戏配置。首次启动就可能导入本机已有的完整对局。
 
-1. 在访达按 ⇧⌘G，前往 `/Applications/Hearthstone/Logs/`。在最新的 `Hearthstone_…` 会话目录中检查 `Power.log` 和 `Decks.log`。已有文件且对局事件能正常更新时，无需修改配置。
-2. 若没有输出，完全退出游戏。前往 `~/Library/Preferences/Blizzard/Hearthstone/`，先备份已有的 `log.config`。用纯文本编辑器核对下面两个区段。文件不存在时可创建同名纯文本文件，避免附加 `.txt`。
-3. 仅补齐或更新对应键。保留其他区段，不要重复添加同名区段。下例来自已验证环境，具体选项可能随游戏版本变化。
+1. 在访达按 ⇧⌘G，前往 `/Applications/Hearthstone/Logs/`。在最新的 `Hearthstone_…` 会话目录中检查 `Power.log` 和 `Decks.log`。如需在 v3.0.0 测试版查看[竞技场剩余牌表和抽牌概率](usage.md#竞技场)，还要检查同目录的 `Arena.log`。已有文件且对局事件能正常更新时，无需修改配置。
+2. 若没有输出，完全退出游戏。前往 `~/Library/Preferences/Blizzard/Hearthstone/`，先备份已有的 `log.config`。用纯文本编辑器核对下方区段。`[Arena]` 为可选项，设置与 `[Decks]` 相同。文件不存在时可创建同名纯文本文件，避免附加 `.txt`。
+3. 仅补齐或更新对应键。保留其他区段，不要重复添加同名区段。具体选项可能随游戏版本变化。
 
 ```ini
 [Power]
@@ -107,6 +107,12 @@ ScreenPrinting=false
 Verbose=true
 
 [Decks]
+LogLevel=1
+FilePrinting=true
+ConsolePrinting=false
+ScreenPrinting=false
+
+[Arena]
 LogLevel=1
 FilePrinting=true
 ConsolePrinting=false

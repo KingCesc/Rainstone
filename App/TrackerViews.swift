@@ -237,7 +237,7 @@ struct DeckPanel: View {
                 Spacer(minLength: 0)
                 if friendly && side.code != nil {
                     icon("doc.on.doc", L("复制套牌代码", "Copy deck code"), .copy, bar)
-                } else if !friendly {
+                } else if !friendly && !side.arena {
                     if side.code == nil {
                         icon("doc.on.clipboard", L("粘贴对手套牌代码", "Paste opponent’s deck code"), .paste, bar)
                     } else {
@@ -297,7 +297,7 @@ struct DeckPanel: View {
                 Button { action(.pool(id)) } label: { Image(systemName: "square.grid.2x2") }
                     .buttonStyle(.plain).foregroundStyle(Color.jade).frame(width: bar)
                     .accessibilityLabel(L("查看本次卡池", "View this card pool"))
-            } else if plan.odds == nil, side.code != nil, group.id.inDeck,
+            } else if plan.odds == nil, side.hasDeck, group.id.inDeck,
                       group.id == plan.groups.first(where: { $0.id.inDeck })?.id {
                 icon("percent", L("查看未来 N 抽命中率", "Show odds over the next N draws"), .draws(plan.draws), bar)
                     .foregroundStyle(Color.jade).font(.system(size: bar * 0.45, weight: .semibold))

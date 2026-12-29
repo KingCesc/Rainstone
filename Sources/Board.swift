@@ -59,6 +59,9 @@ struct Side: Equatable {
     var secretReasons: [String] = []
     var targets: [String: CardTargets] = [:]
     var zombeasts: [String: Card] = [:]
+    var arena = false
+    var trackedWithoutCode = false
+    var hasDeck: Bool { code != nil || trackedWithoutCode }
     var bottom: [CardRow] { bottomGroups.flatMap { $0 } }
 }
 
@@ -89,7 +92,11 @@ struct Board: Equatable {
         live = state.live != nil
         turn = game?.turn ?? 0
         clock = game?.clock.reading(localPlayer: game?.localPlayer)
-        let deck = manual ?? (match == nil ? state.decks.selected ?? state.decks.decks.first : match?.deck)
+        let arena = game?.mode == .arena
+        let opposing = arena ? nil : opposing
+        let selected = arena ? nil : manual ?? (match == nil ? state.decks.selected ?? state.decks.decks.first : match?.deck)
+        let guess = selected == nil ? Self.inferredDeck(for: state.live?.game, decks: state.decks.decks, catalog: catalog) : nil
+        let deck = selected ?? guess
         let hero = game?.friendlyHero.flatMap { catalog.card(id: $0) } ?? deck.flatMap { catalog.card(dbf: $0.hero) }
         let enemy = game?.opponentHero.flatMap { catalog.card(id: $0) }
         friendlyHeroID = game?.activeHero(friendly: true) ?? game?.friendlyHero ?? hero?.id
@@ -97,10 +104,11 @@ struct Board: Equatable {
         opponentHeroID = game?.activeHero(friendly: false) ?? game?.opponentHero
         opponentRank = game?.opponentRank
         if let match {
-            let context = live ? L("传统对战", "Constructed") : L("历史预览  \(match.time)", "Past game  \(match.time)")
+            let title = MatchMode.title(gameType: match.game.gameType, format: match.game.format)
+            let context = live ? title : L("历史预览  \(match.time)", "Past game  \(match.time)") + " · " + title
             caption = L("\(context)  ·  第 \(turn) 回合", "\(context)  ·  Turn \(turn)")
         } else {
-            caption = deck == nil ? L("传统对战", "Constructed") : L("套牌预览", "Deck preview")
+            caption = deck == nil ? L("等待对局", "Waiting for a game") : L("套牌预览", "Deck preview")
         }
 
         let zombeasts = game?.friendlyZombeasts.mapValues { $0.resolve(in: catalog) } ?? [:]
@@ -112,7 +120,7 @@ struct Board: Equatable {
                 let name = beast?.card.nameWithStats ?? card?.name ?? id
                 return CardRow(id: id, name: name, cost: cost, rarity: card?.rarity ?? "",
                                count: count, generated: generated.contains(id),
-                               costChange: (cost ?? 0) - (beast?.baseCost ?? card?.cost ?? 0), hasPool: catalog.pools.supports(id))
+                               costChange: (cost ?? 0) - (beast?.baseCost ?? card?.cost ?? 0), hasPool: !arena && catalog.pools.supports(id))
             }.sorted { ($0.cost ?? Int.max, $0.name, $0.id) < ($1.cost ?? Int.max, $1.name, $1.id) }
         }
 
@@ -125,11 +133,16 @@ struct Board: Equatable {
             return counts[id] == nil && counts[alternate] != nil ? alternate : id
         }
 
-        func remaining(_ deck: Deck, removed: [String: Int], added: [String: Int]) -> [String: Int] {
+        func contents(_ deck: Deck) -> [String: Int] {
             var counts: [String: Int] = [:]
             for (dbf, count) in deck.cards {
                 counts[catalog.card(dbf: dbf)?.id ?? "DBF \(dbf)"] = count
             }
+            return counts
+        }
+
+        func remaining(_ initial: [String: Int], removed: [String: Int], added: [String: Int]) -> [String: Int] {
+            var counts = initial
             for (id, amount) in removed {
                 let key = resolve(id, in: counts)
                 if let existing = counts[key] { counts[key] = max(0, existing - amount) }
@@ -152,17 +165,19 @@ struct Board: Equatable {
             let copy = ExtraCard(card: card, creator: source, discovered: false, zone: "DECK", shuffled: true)
             extraCards.append(contentsOf: repeatElement(copy, count: count))
         }
-        if let deck {
-            counts = remaining(deck, removed: game?.removed ?? [:], added: added)
+        let initial = arena ? match?.arenaDeck : deck.map(contents)
+        if let initial {
+            counts = remaining(initial, removed: game?.removed ?? [:], added: added)
             if let game, counts.values.reduce(0, +) + hidden.values.reduce(0, +) != game.friendlyDeckCount {
                 warning = L("牌表与牌库数量不符，请核对套牌", "Deck size mismatch. Check your deck.")
             }
-        } else if let game {
-            counts = game.removed
-            warning = L("未识别套牌，仅显示已离库的牌", "No deck detected. Showing cards removed.")
         }
-        let matchFormats = ["FT_WILD": "狂野", "FT_STANDARD": "标准", "FT_TWIST": "幻变"]
-        let mode = game?.format.flatMap { matchFormats[$0] } ?? deck?.format
+        if let game, initial == nil || (arena && warning != nil) {
+            counts = game.removed
+            warning = arena ? L("竞技场牌表未确认，仅显示已离库的牌", "Arena deck unconfirmed. Showing cards removed.")
+                            : L("未识别套牌，仅显示已离库的牌", "No deck detected. Showing cards removed.")
+        }
+        let mode = arena ? nil : MatchMode.formatName(game?.format) ?? deck?.format
         let shuffledCard = L("洗入", "Shuffled")
         let partlyShuffled = L("含洗入", "+Shuffled")
         let format = mode.map { " · " + L10n.label($0) } ?? ""
@@ -245,7 +260,7 @@ struct Board: Equatable {
         let source = game?.choiceSource.flatMap { catalog.card(id: $0) }
         let options = game?.friendlyChoices ?? []
         let rewind = game?.isRewindChoice == true
-        let sourcePool = source.flatMap { !rewind && catalog.pools.supports($0.id) ? $0.id : nil }
+        let sourcePool = source.flatMap { !arena && !rewind && catalog.pools.supports($0.id) ? $0.id : nil }
         func factions(_ startingDeck: Deck?, friendly: Bool) -> Set<String> {
             var ids = startingDeck?.cards.keys.compactMap { catalog.card(dbf: $0)?.id } ?? []
             if let hero = game?.activeHero(friendly: friendly) { ids.append(hero) }
@@ -269,7 +284,7 @@ struct Board: Equatable {
             let name = ruleName(row)
             let held = inHand.filter { ruleName($0) == name }.reduce(0) { $0 + $1.count }
             let left = deckRows.filter { ruleName($0) == name }.reduce(0) { $0 + $1.count }
-            let counts = warning == nil && deck != nil ? L("手\(held) 库\(left)", "H\(held) D\(left)") : L("手\(held)", "H\(held)")
+            let counts = warning == nil && initial != nil ? L("手\(held) 库\(left)", "H\(held) D\(left)") : L("手\(held)", "H\(held)")
             if let giftID, let gift = catalog.card(id: giftID) {
                 row.origin = gift.name
                 related[id, default: []].append("\(gift.name) · \(gift.text)" + L("〔\(counts)〕", " (\(counts))"))
@@ -384,7 +399,7 @@ struct Board: Equatable {
             return (cards, slots.filter { !$0.isWeapon }.map(\.order))
         }
         func targets(_ cards: [CardRow], context: PoolContext) -> [String: CardTargets] {
-            guard preferences.enabled.contains(.links) else { return [:] }
+            guard !arena, preferences.enabled.contains(.links) else { return [:] }
             var result = [String: CardTargets]()
             for id in Set(cards.map(\.id)).intersection(catalog.pools.dynamic) {
                 guard let card = catalog.card(id: id),
@@ -404,22 +419,27 @@ struct Board: Equatable {
             }
             counter(L("下回合过载", "Overload next turn"), counters.overload)
             counter(L("已消耗尸体 · 估算", "Corpses spent (est.)"), counters.corpsesSpent)
-            let texts = deck?.cards.keys.compactMap { catalog.card(dbf: $0)?.ruleText } ?? []
+            let texts = initial?.keys.compactMap { catalog.card(id: $0)?.ruleText } ?? []
             if texts.contains(where: { $0.contains("发掘") }) { counter(L("发掘次数", "Excavations"), counters.excavations) }
             if texts.contains(where: { $0.contains("法术派系") }) { counter(L("已用法术派系", "Spell schools used"), counters.spellSchools) }
         }
         let profession = hero.map { L10n.label($0.playerClass) } ?? L("未知职业", "Unknown class")
-        friendly = Side(title: deck?.name ?? L("我的套牌", "My deck"), subtitle: L("我方 · ", "You · ") + profession + format,
+        let deckTitle: String
+        if arena { deckTitle = MatchMode.title(gameType: game?.gameType, format: nil) }
+        else if let guess { deckTitle = L("推测 · ", "Likely · ") + guess.name }
+        else { deckTitle = deck?.name ?? L("我的套牌", "My deck") }
+        friendly = Side(title: deckTitle, subtitle: L("我方 · ", "You · ") + profession + format,
                         remaining: game?.friendlyDeckCount ?? deck?.cards.values.reduce(0, +),
                         hand: game?.friendlyHandCount, cards: deckRows, warning: warning,
                         attack: game?.friendlyAttack, graveyard: rows(game?.friendlyGraveyard ?? [:], generated: game?.friendlyGraveyardGenerated ?? []),
-                        heroAttack: game?.friendlyHeroAttack ?? 0, playerName: game?.friendlyName, code: deck?.code,
+                        heroAttack: game?.friendlyHeroAttack ?? 0, playerName: game?.friendlyName, code: selected?.code,
                         handCards: inHand, unrevealedShuffles: shuffles,
                         field: mine.cards, effects: myEffects,
                         related: related, deathKnight: hero?.playerClass == "死亡骑士", choices: choices, extras: extras + shuffles,
                         choiceTitle: choiceTitle, choicePoolID: sourcePool, discoveries: discoveries, top: top, bottomGroups: bottomGroups,
                         entryOrder: mine.order, targets: targets(deckRows + inHand + mine.cards + extras, context: poolContext),
-                        zombeasts: zombeasts.mapValues(\.card))
+                        zombeasts: zombeasts.mapValues(\.card), arena: arena,
+                        trackedWithoutCode: guess != nil || (arena && warning == nil))
         let secrets = game?.opponentSecrets ?? []
         let report = game?.secretReport(in: catalog, hero: enemy?.playerClass)
         let theirs = game?.opponentGenerated ?? []
@@ -439,13 +459,13 @@ struct Board: Equatable {
             return result
         }
         let expected = opposing.map {
-            remaining($0, removed: game?.opponentRemoved ?? [:], added: game?.opponentAdded ?? [:])
+            remaining(contents($0), removed: game?.opponentRemoved ?? [:], added: game?.opponentAdded ?? [:])
         } ?? [:]
         var details = game?.opponentHandDetails ?? []
         for index in details.indices {
             if let source = details[index].sourceID {
                 details[index].sourceName = catalog.card(id: source)?.name ?? source
-                if game?.format == "FT_STANDARD" || game?.format == "FT_WILD",
+                if !arena, game?.format == "FT_STANDARD" || game?.format == "FT_WILD",
                    let pool = catalog.pools.opponentHandPool(for: details[index], context: opponentPoolContext, catalog: catalog) {
                     details[index].candidates = pool.cards.map(\.id)
                 }
@@ -464,6 +484,23 @@ struct Board: Equatable {
                         secretCount: secrets.count, hints: report?.hints ?? [], effects: enemyEffects, excluded: report?.excluded ?? 0,
                         expected: rows(expected.filter { $0.value > 0 }), related: enemyRelated, deathKnight: enemy?.playerClass == "死亡骑士",
                         entryOrder: theirsOnBoard.order, secretReasons: report?.reasons ?? [],
-                        targets: targets(revealed + theirsOnBoard.cards, context: opponentPoolContext))
+                        targets: targets(revealed + theirsOnBoard.cards, context: opponentPoolContext), arena: arena)
+    }
+
+    private static func inferredDeck(for game: PowerGame?, decks: [Deck], catalog: Catalog) -> Deck? {
+        guard let game, game.mode == .friendly || game.mode == .casual,
+              let hero = game.friendlyHero.flatMap({ catalog.card(id: $0) }),
+              let format = MatchMode.formatName(game.format), let original = game.knownStartingDeck else { return nil }
+        var candidate: Deck?
+        for deck in decks where deck.format == format && catalog.card(dbf: deck.hero)?.playerClass == hero.playerClass {
+            guard deck.cards.values.reduce(0, +) == original.size,
+                  original.cards.allSatisfy({ id, count in
+                      guard let card = catalog.card(id: id) else { return false }
+                      return deck.cards[card.dbf, default: 0] >= count
+                  }) else { continue }
+            if let candidate, candidate.build != deck.build { return nil }
+            candidate = deck
+        }
+        return candidate
     }
 }

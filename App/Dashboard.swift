@@ -255,7 +255,15 @@ struct Dashboard: View {
         .overlay(alignment: .trailing) { Divider() }
     }
 
-    private var deckMenu: some View {
+    @ViewBuilder private var deckMenu: some View {
+        if board.live && board.friendly.arena {
+            Label(board.friendly.title, systemImage: "rectangle.stack").foregroundStyle(Color.jade)
+        } else {
+            constructedDeckMenu
+        }
+    }
+
+    private var constructedDeckMenu: some View {
         Menu {
             Button(L("自动识别", "Auto-detect")) { select(nil) }
             Divider()
@@ -267,6 +275,21 @@ struct Dashboard: View {
         } label: {
             Label(manual?.name ?? L("自动识别套牌", "Auto-detect deck"), systemImage: "rectangle.stack").lineLimit(1)
         }.menuStyle(.borderlessButton).frame(width: 160)
+    }
+
+    private var trackingHint: String {
+        if board.friendly.arena {
+            return board.friendly.hasDeck
+                ? L("已读取本轮竞技场牌表。按住 ⌥ 查看坟场。", "Tracking this Arena draft. Hold ⌥ to view the graveyard.")
+                : L("未找到匹配的完整选牌记录。请确认已开启竞技场日志。", "No matching draft found. Check that Arena logging is enabled.")
+        }
+        if manual != nil {
+            return L("已固定套牌。右键卡牌查看卡池，换套牌时请切回「自动识别」。", "Deck pinned. Right-click a card for its pool. Switch back to Auto-detect when changing decks.")
+        }
+        if board.live && !board.friendly.hasDeck {
+            return L("本局没有选牌记录，可从上方套牌菜单手动选择。", "No deck selection was logged. Pick your deck from the menu above.")
+        }
+        return L("右键看卡池，按住 ⌥ 看坟场。0 表示起手保留，M 表示换入，金色「币」表示开局幸运币，其他数字表示入手回合。", "Right-click for pools. Hold ⌥ for the graveyard. 0 = kept, M = mulligan, gold C = The Coin. Other numbers show the turn acquired.")
     }
 
     private var overlayButton: some View {
@@ -368,11 +391,13 @@ struct Dashboard: View {
                     HStack {
                         deckMenu
                         Spacer()
-                        Button(L("查看卡池", "Card pools")) { command(true, .pool(board.poolContext.source)) }.buttonStyle(.bordered)
+                        if !board.friendly.arena {
+                            Button(L("查看卡池", "Card pools")) { command(true, .pool(board.poolContext.source)) }.buttonStyle(.bordered)
+                        }
                         Button(graveyard ? L("返回牌表", "Back to deck") : L("查看坟场", "Graveyard"), action: toggleGraveyard).buttonStyle(.bordered)
                         overlayButton
                     }
-                    Text(manual == nil ? L("右键看卡池，按住 ⌥ 看坟场。0 表示起手保留，M 表示换入，金色「币」表示开局幸运币，其他数字表示入手回合。", "Right-click for pools. Hold ⌥ for the graveyard. 0 = kept, M = mulligan, gold C = The Coin. Other numbers show the turn acquired.") : L("已固定套牌。右键卡牌查看卡池，换套牌时请切回「自动识别」。", "Deck pinned. Right-click a card for its pool. Switch back to Auto-detect when changing decks."))
+                    Text(trackingHint)
                         .font(.system(size: 11)).foregroundStyle(Color.mist)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -482,7 +507,9 @@ struct Dashboard: View {
                                 Spacer()
                                 deckMenu
                             }
-                            Text(manual == nil ? L("根据炉石对战日志自动选择套牌。", "Automatically select your deck from Hearthstone logs.") : L("手动选择将在切回自动识别或退出记牌器时失效。", "Your selection lasts until you switch back to Auto-detect or quit Rainstone."))
+                            Text(board.live && board.friendly.arena
+                                 ? L("竞技场只使用本轮选牌记录，暂时停用固定构筑。", "Arena uses only this draft. Pinned decks are paused.")
+                                 : manual == nil ? L("根据炉石对战日志自动选择套牌。", "Automatically select your deck from Hearthstone logs.") : L("手动选择将在切回自动识别或退出记牌器时失效。", "Your selection lasts until you switch back to Auto-detect or quit Rainstone."))
                                 .font(.callout).foregroundStyle(Color.mist)
                         }
                         appearance

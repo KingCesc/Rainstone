@@ -46,6 +46,7 @@ struct Match {
     let game: PowerGame
     let deck: Deck?
     let time: String
+    var arenaDeck: [String: Int]? = nil
 }
 
 struct TrackerState {
@@ -70,10 +71,12 @@ struct TrackerState {
 final class Session {
     let folder: URL
     private var deckFile = LogTail()
+    private var arenaFile = LogTail()
+    private var arena = ArenaLog()
     private var powerFile = LogTail()
     private(set) var decks = DeckLog()
     private(set) var game = PowerGame()
-    private var startLine = ""
+    private var previousStart = ""
     private(set) var previous: Match?
 
     init(folder: URL) { self.folder = folder }
@@ -81,26 +84,34 @@ final class Session {
     var match: Match {
         let parts = folder.lastPathComponent.split(separator: "_")
         let day = parts.count >= 4 ? parts[2...3].joined(separator: "/") : ""
-        let time = startLine.split(separator: " ").dropFirst().first?.prefix(5) ?? ""
-        return Match(game: game, deck: decks.selected(beforeGameLine: startLine), time: "\(day) \(time)")
+        let time = game.startLine.split(separator: " ").dropFirst().first?.prefix(5) ?? ""
+        let isArena = game.mode == .arena
+        let deck = isArena ? nil : decks.selected(beforeGameLine: game.startLine, afterGameLine: previousStart)
+        return Match(game: game, deck: deck, time: "\(day) \(time)",
+                     arenaDeck: isArena ? arena.deck(beforeGameLine: game.startLine) : nil)
     }
 
     func update() throws -> Bool {
         let deckChanged = try deckFile.read(folder.appendingPathComponent("Decks.log")) {
-            decks = DeckLog()
+            let hour = folder.lastPathComponent.split(separator: "_").suffix(3).first.flatMap { Int($0) }
+            decks = DeckLog(sessionHour: hour)
         } consume: { decks.consume($0) }
+        let arenaChanged = try arenaFile.read(folder.appendingPathComponent("Arena.log")) {
+            arena = ArenaLog()
+        } consume: { arena.consume($0) }
         let powerChanged = try powerFile.read(folder.appendingPathComponent("Power.log")) {
             game = PowerGame()
-            startLine = ""
+            previousStart = ""
         } consume: { line in
             let count = game.gameCount
+            let start = game.startLine
             let completed = game.completed
             game.consume(line)
-            if game.gameCount != count { startLine = line }
+            if game.gameCount != count { previousStart = start }
             if !completed && game.completed { previous = match }
         }
-        if deckChanged && game.completed { previous = match }
-        return deckChanged || powerChanged
+        if (deckChanged || arenaChanged) && game.completed { previous = match }
+        return deckChanged || arenaChanged || powerChanged
     }
 }
 

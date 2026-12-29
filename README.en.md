@@ -4,7 +4,7 @@
 
 [简体中文](README.md) · **English**
 
-Rainstone is an unofficial Hearthstone deck tracker for Constructed games on macOS 13 and later. It reads local game logs to power in-game overlays, deck management, card search and replays.
+Rainstone is an unofficial Hearthstone deck tracker for macOS 13 and later. It reads local game logs to power in-game overlays, deck management, card search and replays.
 
 > **Disclaimer.** The author shares Rainstone solely for learning and technical discussion. This statement of purpose does not limit the rights granted under [GPL-3.0-only](LICENSE) or imply approval by the game operator.
 >
@@ -19,6 +19,11 @@ The interface, card names, rules text, search and card images use the selected l
 The language setting is available starting with v2.13.0. If you have an earlier version, [download the latest release](#getting-started) or [build from source](#building-from-source).
 
 ## Features
+
+You can [build the **v3.0.0 beta (build 47)** from source](#building-from-source). The [latest download](#getting-started) is still the stable v2.13.0 release. The beta supports live tracking, replays and history filters for Ranked, Friendly, Casual and Arena games, including Underground Arena.
+
+- **Constructed games.** Rainstone uses the deck selected for this match. If a Friendly or Casual game has no selection on record and only one deck fits, the overlay marks it as **Likely**. You can also choose a deck from the menu on the **Live Match** page.
+- **Arena.** To see your remaining deck and draw odds, enable [`Arena.log`](docs/installation.md#核对游戏日志) before drafting. Rainstone checks the active 30-card deck recorded in this optional local log before the game starts. If the list is missing, incomplete or inconsistent with the match, you’ll see only cards that have left your deck. Arena ignores pinned decks and is excluded from Constructed stats. Rainstone shows public information and your actual choices without predicting Discover options or possible Secrets.
 
 The linked installation and user guides are in Chinese.
 

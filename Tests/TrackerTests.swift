@@ -13,6 +13,8 @@ import Foundation
         try testCatalog()
         try testPools()
         try testPower()
+        try testArenaLog()
+        try testMatchModes()
         try testTurnClock()
         try testCardEffects()
         try testPanels()

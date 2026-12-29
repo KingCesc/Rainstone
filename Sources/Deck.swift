@@ -125,6 +125,8 @@ struct DeckLog {
     var decks: [Deck] { records.map(\.deck) }
     var selected: Deck? { matches.last?.deck }
 
+    init(sessionHour: Int? = nil) { firstHour = sessionHour }
+
     private func split(_ line: String) -> (String, String) {
         let parts = line.split(separator: " ", maxSplits: 2)
         guard parts.count == 3, parts[0].count == 1, parts[1].contains(":") else { return ("", line) }
@@ -138,11 +140,13 @@ struct DeckLog {
         return (nextDay ? "1" : "0") + time
     }
 
-    func selected(beforeGameLine line: String) -> Deck? {
+    func selected(beforeGameLine line: String, afterGameLine previous: String = "") -> Deck? {
         let (time, _) = split(line)
-        guard !time.isEmpty else { return selected }
+        guard !time.isEmpty else { return previous.isEmpty ? selected : nil }
+        let (prior, _) = split(previous)
+        let lower = prior.isEmpty ? "" : sessionTime(prior)
         let start = sessionTime(time)
-        return matches.last { $0.time <= start }?.deck
+        return matches.last { lower < $0.time && $0.time <= start }?.deck
     }
 
     mutating func consume(_ line: String) {

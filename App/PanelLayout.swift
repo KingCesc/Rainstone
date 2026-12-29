@@ -199,7 +199,7 @@ struct PanelLayout {
         let minimized = state.minimized && !graveyard && !inline
         showsTabs = friendly && !minimized && !graveyard
         let history = friendly && state.tab == .history
-        let deck = showsTabs && !history && side.code != nil ? DrawOdds(side: side) : nil
+        let deck = showsTabs && !history && side.hasDeck ? DrawOdds(side: side) : nil
         odds = state.draws == nil ? nil : deck
         matchup = deck == nil ? nil : state.matchup
         draws = max(1, min(state.draws ?? DrawOdds.initialDraws, side.remaining ?? 0))
@@ -216,7 +216,8 @@ struct PanelLayout {
                 let folded = state.folded.contains(.secrets)
                 let count = side.hints.filter { !$0.known }.count
                 let removed = side.excluded > 0 ? L(" · 排除 \(side.excluded)", " · \(side.excluded) out") : ""
-                let title = L("奥秘 (\(side.secretCount)) · 候选 \(count)", "Secrets (\(side.secretCount)) · \(count) possible") + removed
+                let title = side.arena ? L("奥秘 (\(side.secretCount))", "Secrets (\(side.secretCount))")
+                    : L("奥秘 (\(side.secretCount)) · 候选 \(count)", "Secrets (\(side.secretCount)) · \(count) possible") + removed
                 sections.append(PanelGroup(id: .secrets, title: title, folded: folded,
                                            cards: [], hints: folded ? [] : side.hints))
                 if !folded {

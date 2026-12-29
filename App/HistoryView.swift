@@ -11,14 +11,7 @@ extension ReplaySummary {
 }
 
 private extension ReplaySummary {
-    var mode: String {
-        let formatName = ["FT_WILD": "狂野", "FT_STANDARD": "标准", "FT_TWIST": "幻变"]
-        let gameName = ["GT_RANKED": L("排位", "Ranked"), "GT_FRIENDLY": L("好友", "Friendly"), "GT_CASUAL": L("休闲", "Casual")]
-        let rules = format.flatMap { formatName[$0] }.map(L10n.label)
-        let game = gameType.flatMap { gameName[$0] } ?? L("对战", "Game")
-        return [rules, game].compactMap { $0 }.joined(separator: L("", " "))
-    }
-
+    var constructedDeckName: String? { matchMode == .arena ? nil : deckName }
     var order: String? { friendlyFirst.map { $0 ? L("先手", "First") : L("后手", "Second") } }
     var turnCount: String { L("\(turns) 回合", turns == 1 ? "1 turn" : "\(turns) turns") }
 
@@ -75,12 +68,16 @@ private struct HistoryConditions: View {
             }
             Divider()
             Form {
+                Picker(L("对战模式", "Game Mode"), selection: $filter.mode) {
+                    Text(L("全部模式", "All Modes")).tag(MatchMode?.none)
+                    ForEach(MatchMode.allCases, id: \.self) { Text($0.title).tag($0 as MatchMode?) }
+                }
                 Picker(L("赛制", "Format"), selection: $filter.format) {
                     Text(L("全部赛制", "All Formats")).tag("")
                     Text(L10n.label("标准")).tag("FT_STANDARD")
                     Text(L10n.label("狂野")).tag("FT_WILD")
                     Text(L10n.label("幻变")).tag("FT_TWIST")
-                }
+                }.disabled(filter.mode == .arena)
                 Picker(L("战果", "Result"), selection: $filter.result) {
                     Text(L("全部战果", "All Results")).tag("")
                     ForEach(["胜利", "失败", "平局"], id: \.self) { Text(L10n.label($0)).tag($0) }
@@ -88,7 +85,7 @@ private struct HistoryConditions: View {
                 Picker(L("我方套牌", "Your Deck"), selection: $filter.deckName) {
                     Text(L("全部套牌", "All Decks")).tag("")
                     ForEach(decks, id: \.self) { Text($0).tag($0) }
-                }
+                }.disabled(filter.mode == .arena)
                 Picker(L("对手职业", "Opponent Class"), selection: $filter.profession) {
                     Text(L("全部职业", "All Classes")).tag("")
                     ForEach(Catalog.heroes, id: \.self) { Text(L10n.label($0)).tag($0) }
@@ -125,14 +122,14 @@ struct HistoryView: View {
     }
 
     private func item(_ match: ReplaySummary) -> some View {
-        let deck = match.deckName ?? profession(match.friendlyHero)
+        let deck = match.constructedDeckName ?? profession(match.friendlyHero)
         let opponent = match.opponentName ?? L("未知对手", "Unknown opponent")
         return HStack(spacing: 18) {
             Text(match.resultTitle).fontWeight(.bold).foregroundStyle(match.colors.text)
                 .padding(.horizontal, 10).padding(.vertical, 5).background(match.colors.text.opacity(0.12), in: Capsule())
             VStack(alignment: .leading, spacing: 5) {
                 Text(deck).fontWeight(.semibold).help(deck)
-                Text([match.mode, match.order].compactMap { $0 }.joined(separator: "  ·  "))
+                Text([match.modeTitle, match.order].compactMap { $0 }.joined(separator: "  ·  "))
                     .font(.caption).foregroundStyle(Color.mist)
             }.frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "arrow.left.arrow.right").foregroundStyle(Color.mist)
@@ -186,9 +183,9 @@ struct HistoryView: View {
                 Button { filtering.toggle() } label: {
                     Label(L("筛选", "Filters"), systemImage: model.filter.hasConditions ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                         .foregroundStyle(model.filter.hasConditions ? Color.jade : Color.mist)
-                }.buttonStyle(.plain).help(L("按日期、赛制、胜负、套牌、职业和先后手筛选", "Filter by date, format, result, deck, class or play order")).accessibilityLabel(L("筛选对局", "Filter Games"))
+                }.buttonStyle(.plain).help(L("按日期、模式、赛制、胜负、套牌、职业和先后手筛选", "Filter by date, mode, format, result, deck, class or play order")).accessibilityLabel(L("筛选对局", "Filter Games"))
                 .popover(isPresented: $filtering) {
-                    HistoryConditions(filter: filter, decks: Set(model.scope.compactMap(\.deckName)).filter { !$0.isEmpty }.sorted(),
+                    HistoryConditions(filter: filter, decks: Set(model.scope.compactMap(\.constructedDeckName)).filter { !$0.isEmpty }.sorted(),
                                       reset: { model.apply(ReplayFilter()) }, close: { filtering = false })
                 }
                 if model.filter != ReplayFilter() {
@@ -206,7 +203,7 @@ struct HistoryView: View {
                     } else if model.filter != ReplayFilter() {
                         Text(L("没有符合筛选条件的对局", "No games match these filters"))
                     } else {
-                        Text(L("暂无已结束的传统对战", "No completed Constructed games yet"))
+                        Text(L("暂无已结束的对局", "No completed games yet"))
                         Text(L("对局结束后自动保存到这台 Mac", "Completed games are saved automatically on this Mac.")).font(.callout).foregroundStyle(Color.mist)
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -290,8 +287,8 @@ private struct ReplayPlayer: View {
             Text(match.resultTitle).fontWeight(.bold).foregroundStyle(match.colors.text)
                 .padding(.horizontal, 10).padding(.vertical, 5).background(match.colors.text.opacity(0.12), in: Capsule())
             VStack(alignment: .leading, spacing: 4) {
-                Text(L("\(match.deckName ?? mine)  对阵  \(other)", "\(match.deckName ?? mine)  vs.  \(other)")).font(.title3.bold()).lineLimit(1)
-                Text([match.mode, match.order, match.turnCount, replayTime(match.duration)].compactMap { $0 }.joined(separator: "  ·  "))
+                Text(L("\(match.constructedDeckName ?? mine)  对阵  \(other)", "\(match.constructedDeckName ?? mine)  vs.  \(other)")).font(.title3.bold()).lineLimit(1)
+                Text([match.modeTitle, match.order, match.turnCount, replayTime(match.duration)].compactMap { $0 }.joined(separator: "  ·  "))
                     .font(.caption).foregroundStyle(Color.mist).monospacedDigit().lineLimit(1)
             }
             Spacer(minLength: 0)

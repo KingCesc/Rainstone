@@ -30,7 +30,7 @@ final class ReplayArchive {
         let url = try file(for: id)
         let replay = try read(url)
         var summary = replay.summary
-        if summary.deckCode == nil { summary.deckCode = deckCode }
+        if summary.matchMode != .arena && summary.deckCode == nil { summary.deckCode = deckCode }
         if summary.account == nil { summary.account = account }
         if let observed, observed.id == id, observed.started == summary.started,
            let owner = summary.account?.id, observed.account?.id == owner,

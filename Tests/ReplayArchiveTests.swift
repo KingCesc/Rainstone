@@ -9,9 +9,9 @@ import Foundation
     let empty = try archive.list()
     precondition(empty.isEmpty)
 
-    func match(_ id: String, _ time: TimeInterval, _ result: String?) -> MatchReplay {
+    func match(_ id: String, _ time: TimeInterval, _ result: String?, type: String? = "GT_RANKED") -> MatchReplay {
         let summary = ReplaySummary(id: id, started: Date(timeIntervalSince1970: time), result: result,
-                                    format: "FT_WILD", gameType: "GT_RANKED", deckName: "测试\n套牌",
+                                    format: "FT_WILD", gameType: type, deckName: "测试\n套牌",
                                     friendlyHero: "HERO_01", opponentHero: "HERO_08", turns: 1, duration: 30)
         let side = ReplaySide(hero: nil, health: 30, armor: 0, mana: 1, deck: 26,
                               hand: [ReplayUnit(id: 1, card: nil, turn: 0)], field: [], weapon: nil, secrets: 0)
@@ -54,6 +54,28 @@ import Foundation
     precondition(!filter.matches(game, catalog: catalog))
     precondition(!ReplayFilter(friendlyFirst: false).matches(restored.summary, catalog: catalog))
     precondition(ReplayFilter().matches(restored.summary, catalog: catalog))
+
+    let friendly = match("friendly", 300, "胜利", type: "GT_FRIENDLY").summary
+    let casual = match("casual", 400, "胜利", type: "GT_CASUAL").summary
+    let arena = match("arena", 500, "胜利", type: "GT_ARENA").summary
+    let unknown = match("unknown", 600, "胜利", type: nil).summary
+    let games = [game, friendly, casual, arena, unknown]
+    precondition(ReplayFilter().matches(unknown, catalog: catalog))
+    for (mode, summary) in [(MatchMode.ranked, game), (.friendly, friendly), (.casual, casual), (.arena, arena)] {
+        let selected = ReplayFilter(mode: mode)
+        precondition(selected.hasConditions && games.filter { selected.matches($0, catalog: catalog) } == [summary])
+    }
+    let underground = match("underground", 700, "失败", type: "GT_UNDERGROUND_ARENA").summary
+    precondition(arena.modeTitle == "竞技场" && underground.modeTitle == "地下竞技场")
+    precondition(ReplayFilter(mode: .arena).matches(underground, catalog: catalog))
+    precondition(ReplayFilter(mode: .friendly).matches(match("friend", 800, "胜利", type: "GT_VS_FRIEND").summary, catalog: catalog))
+    precondition(!ReplayFilter(format: "FT_WILD").matches(arena, catalog: catalog))
+    precondition(!ReplayFilter(deckName: "测试\n套牌").matches(arena, catalog: catalog))
+    var selection = ReplayFilter(mode: .casual, format: "FT_WILD", result: "胜利", deckName: "测试\n套牌")
+    precondition(selection.matches(casual, catalog: catalog))
+    selection.mode = .arena
+    precondition(selection.format.isEmpty && selection.deckName.isEmpty && selection.result == "胜利")
+    precondition(selection.matches(arena, catalog: catalog) && !selection.matches(underground, catalog: catalog))
 
     let damaged = folder.appendingPathComponent("first.jsonl")
     var header = try JSONEncoder().encode(first.summary)

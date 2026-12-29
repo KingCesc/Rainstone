@@ -115,14 +115,19 @@ func testDeck() throws {
     precondition(state.scoped(to: first.id).decks.decks.isEmpty && state.scoped(to: second.id).decks.decks == log.decks)
     precondition(TrackerState(decks: log).scoped(to: second.id).decks.decks.isEmpty)
 
-    func summary(_ deck: Deck?, _ result: String?, opponent: String? = nil) -> ReplaySummary {
-        ReplaySummary(id: UUID().uuidString, started: Date(), result: result, format: nil, gameType: nil,
+    func summary(_ deck: Deck?, _ result: String?, opponent: String? = nil, type: String? = nil) -> ReplaySummary {
+        ReplaySummary(id: UUID().uuidString, started: Date(), result: result, format: nil, gameType: type,
                       deckName: deck?.name, friendlyHero: nil, opponentHero: opponent, turns: 1, duration: 1, deckCode: deck?.code)
     }
     let results = DeckResults([summary(renamed, "胜利"), summary(noSideboard, "胜利"), summary(noSideboard, "失败"),
                                summary(renamed, "平局"), summary(renamed, nil), summary(pasted, "失败"), summary(nil, "胜利")])
     precondition(results[renamed].wins == 2 && results[noSideboard].losses == 1 && results[renamed].winRate == "66.7%")
     precondition(results[pasted].winRate == "0.0%" && results[bare].winRate == "—" && results.unmatched == 1)
+
+    let modes = DeckResults([summary(renamed, "胜利", type: "GT_FRIENDLY"), summary(renamed, "失败", type: "GT_CASUAL"),
+                             summary(renamed, "胜利", type: "GT_ARENA"), summary(nil, "失败", type: "GT_ARENA")])
+    precondition(modes[renamed] == DeckResults.Record(wins: 1, losses: 1) && modes.unmatched == 0)
+    precondition(modes.matches(for: [renamed]).count == 2)
 
     var win = summary(renamed, "胜利", opponent: "HERO_01")
     win.opening = ReplayOpening(offered: ["A", "A", "B"], kept: ["A"])

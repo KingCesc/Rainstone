@@ -97,7 +97,7 @@ struct ReplaySummary: Codable, Equatable, Identifiable {
     var discoveries: [ReplayDiscovery]?
     var played: [String]?
 
-    var deck: Deck? { deckCode.flatMap { Deck(code: $0, name: deckName ?? "") } }
+    var deck: Deck? { matchMode == .arena ? nil : deckCode.flatMap { Deck(code: $0, name: deckName ?? "") } }
 }
 
 struct MatchReplay: Codable, Equatable {
@@ -219,6 +219,7 @@ private final class ReplayRecorder {
         let opening = game.friendlyOpening.map { ReplayOpening(offered: $0.offered, kept: $0.kept) }
         let discoveries = ReplayDiscovery.recorded(game.friendlyDiscoveries)
         let played = game.effects.friendlyPlays.filter { !OpeningCard.isCoin($0) }
+        let deck = game.mode == .arena ? nil : self.deck
         let summary = ReplaySummary(id: id, started: started, result: game.friendlyResult, format: game.format,
                                     gameType: game.gameType, deckName: deck?.name, friendlyHero: game.friendlyHero,
                                     opponentHero: game.opponentHero, turns: game.turn, duration: elapsed, deckCode: deck?.code,
@@ -237,6 +238,11 @@ struct ReplayImporter {
         guard FileManager.default.fileExists(atPath: root.path) else { return history }
         var summaries = Dictionary(uniqueKeysWithValues: history.map { ($0.id, $0) })
         var updates = [String: (deckCode: String?, account: BattleAccount?, observed: ReplaySummary?)]()
+        func fillDeck(_ summary: ReplaySummary, from deck: Deck?) {
+            guard summary.matchMode != .arena, summary.deckCode == nil, let deck,
+                  summary.deckName == nil || summary.deckName == deck.name else { return }
+            updates[summary.id, default: (nil, nil, nil)].deckCode = deck.code
+        }
         let folders = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
         for folder in folders where folder.lastPathComponent.hasPrefix("Hearthstone_") {
             let parts = folder.lastPathComponent.split(separator: "_").dropFirst().compactMap { Int($0) }
@@ -244,11 +250,13 @@ struct ReplayImporter {
             let calendar = Calendar.current
             let components = DateComponents(year: parts[0], month: parts[1], day: parts[2])
             guard let day = calendar.date(from: components) else { continue }
-            var decks = DeckLog()
+            var decks = DeckLog(sessionHour: parts[3])
             var tail = LogTail()
             _ = try tail.read(folder.appendingPathComponent("Decks.log"), reset: {}) { decks.consume($0) }
             var recorder: ReplayRecorder?
             var previous: ReplayRecorder?
+            var startLine = ""
+            var previousStart = ""
             var gameSeed: String?
             var missingOwner: String?
             var game = PowerGame()
@@ -269,13 +277,12 @@ struct ReplayImporter {
                     let started = date.addingTimeInterval(time)
                     let timestamp = line.split(separator: " ", maxSplits: 2)[1].filter(\.isNumber)
                     let id = "\(folder.lastPathComponent)-\(timestamp)"
-                    let deck = decks.selected(beforeGameLine: line)
+                    previousStart = startLine
+                    startLine = line
+                    let deck = decks.selected(beforeGameLine: line, afterGameLine: previousStart)
                     if let summary = summaries[id] {
                         guard summary.started == started else { return }
-                        if summary.deckCode == nil, let deck,
-                           summary.deckName == nil || summary.deckName == deck.name {
-                            updates[id] = (deck.code, nil, nil)
-                        }
+                        fillDeck(summary, from: deck)
                         if summary.account == nil {
                             missingOwner = id
                             game = PowerGame()
@@ -286,11 +293,15 @@ struct ReplayImporter {
                     }
                 } else if let marker = line.range(of: "tag=GAME_SEED value="),
                           let seed = line[marker.upperBound...].split(separator: " ").first {
-                    if gameSeed == String(seed), let current = recorder {
-                        recorder = previous
-                        if summaries[current.id] != nil {
-                            recorder?.id = current.id
-                            recorder?.started = current.started
+                    if gameSeed == String(seed) {
+                        startLine = previousStart
+                        if let current = recorder {
+                            recorder = previous
+                            if let summary = summaries[current.id] {
+                                recorder?.id = current.id
+                                recorder?.started = current.started
+                                fillDeck(summary, from: recorder?.deck)
+                            }
                         }
                     }
                     previous = nil
