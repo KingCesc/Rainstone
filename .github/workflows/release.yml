@@ -1,0 +1,70 @@
+name: macOS 安装包
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: 检查版本标签
+        if: github.event_name == 'push'
+        run: |
+          version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
+          test "$GITHUB_REF_NAME" = "v$version"
+      - name: 运行测试
+        run: make test
+      - name: 构建并校验通用安装包
+        run: make -j 2 package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Rainstone-macOS
+          path: |
+            .build/Rainstone-macOS.zip
+            .build/Rainstone-macOS.zip.sha256
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: package
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: 下载并校验本次构建
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name Rainstone-macOS
+          sha256sum --check Rainstone-macOS.zip.sha256
+      - name: 发布安装包和校验文件
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo_url="https://github.com/$GITHUB_REPOSITORY"
+          version_url="$repo_url/blob/$GITHUB_REF_NAME"
+          gh release create "$GITHUB_REF_NAME" Rainstone-macOS.zip Rainstone-macOS.zip.sha256 \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "雨石 $GITHUB_REF_NAME" \
+            --notes-file - <<EOF
+          > **下载前请阅读免责声明**　雨石是独立开发的非官方工具。它读取本地游戏日志，在本机保存可能含玩家昵称和账号标识的回放，下载卡表和卡图时会访问第三方服务。使用未经授权的工具可能导致账号受限，请先确认所在地区的游戏协议和赛事规则允许使用。
+          >
+          > 软件按现状提供，不保证统计准确、数据完整或账号安全。除法律另有规定或另有书面约定外，作者和版权人不对使用或无法使用本软件造成的损失承担责任。开源许可不涵盖第三方游戏内容和商标。
+
+          [隐私说明]($version_url/PRIVACY.md) · [游戏与素材风险]($version_url/docs/legal.md) · [GPL-3.0-only]($version_url/LICENSE) · [本版对应源码]($repo_url/archive/refs/tags/$GITHUB_REF_NAME.zip)
+
+          适用于 macOS 13 及以上的 Apple Silicon 和 Intel Mac。下载 Rainstone-macOS.zip，解压后将 Rainstone.app 拖入个人应用程序目录。首次启动请联网。应用使用临时签名，尚未经过 Apple 公证。安装与权限说明见 [安装手册]($version_url/docs/installation.md)。
+          从旧版升级时，请先退出雨石并[备份旧应用和数据]($version_url/docs/installation.md#升级与卸载)。新版不会覆盖中文文件名的旧应用。
+          EOF
