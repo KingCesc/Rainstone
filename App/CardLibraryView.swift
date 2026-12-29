@@ -4,7 +4,7 @@ private typealias CardLibraryState<Value> = SwiftUI.State<Value>
 
 struct CardLibraryView: View {
     let catalog: Catalog
-    let openPool: (String) -> Void
+    let openPool: ((String) -> Void)?
     @CardLibraryState private var filter = CardFilter()
     @CardLibraryState private var results = [Card]()
     @CardLibraryState private var selected: Card?
@@ -108,7 +108,7 @@ struct CardLibraryView: View {
 struct LibraryCardDetail: View {
     let catalog: Catalog
     let primary: Card
-    let openPool: (String) -> Void
+    let openPool: ((String) -> Void)?
     let close: () -> Void
     @CardLibraryState private var focused: Card?
 
@@ -171,7 +171,7 @@ struct LibraryCardDetail: View {
                         Text(L10n.label(card.rarityName) + " · " + L10n.label(card.collectible ? "可收集" : "不可收集"))
                             .foregroundStyle(Color.brass)
                         Text("\(card.id)  ·  DBF \(String(card.dbf))").font(.caption).foregroundStyle(Color.mist)
-                        if catalog.pools.supports(card.id) {
+                        if let openPool, catalog.pools.supports(card.id) {
                             Button { openPool(card.id) } label: { Label(L("查看卡池", "View card pool"), systemImage: "square.grid.2x2") }
                         }
                         Text(L("卡图可能为旧版，属性和效果以文字为准。", "Card images may be outdated. Use the stats and text shown here."))

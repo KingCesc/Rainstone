@@ -1,6 +1,6 @@
 # 雨石 · 功能清单
 
-2026-12-29 · v3.0.0 测试版（构建 47）· 测试基准卡表 260747 · macOS 13+
+2026-12-30 · v3.0.0 测试版（构建 48）· 测试基准卡表 260747 · macOS 13+
 
 [操作说明](../README.md) · [Firestone 对照与迭代计划](firestone-roadmap.md) · [ADR-0001 日志、记牌与回放](adr/0001-local-log-tracking.md) · [ADR-0002 回放与统计](adr/0002-replay-statistics.md)
 

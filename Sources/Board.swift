@@ -141,6 +141,23 @@ struct Board: Equatable {
             return counts
         }
 
+        func arenaCards() -> [String: Int]? {
+            guard let game, let draft = match?.arenaDeck, let heroID = game.friendlyHero else { return nil }
+            if draft.hero != heroID {
+                guard let hero, catalog.card(id: draft.hero)?.playerClass == hero.playerClass else { return nil }
+            }
+            if let original = game.knownStartingDeck {
+                guard original.size == draft.cards.values.reduce(0, +) else { return nil }
+                var available = draft.cards
+                for (id, count) in original.cards {
+                    let key = resolve(id, in: available)
+                    guard let copies = available[key], copies >= count else { return nil }
+                    available[key] = copies - count
+                }
+            }
+            return draft.cards
+        }
+
         func remaining(_ initial: [String: Int], removed: [String: Int], added: [String: Int]) -> [String: Int] {
             var counts = initial
             for (id, amount) in removed {
@@ -165,7 +182,7 @@ struct Board: Equatable {
             let copy = ExtraCard(card: card, creator: source, discovered: false, zone: "DECK", shuffled: true)
             extraCards.append(contentsOf: repeatElement(copy, count: count))
         }
-        let initial = arena ? match?.arenaDeck : deck.map(contents)
+        let initial = arena ? arenaCards() : deck.map(contents)
         if let initial {
             counts = remaining(initial, removed: game?.removed ?? [:], added: added)
             if let game, counts.values.reduce(0, +) + hidden.values.reduce(0, +) != game.friendlyDeckCount {

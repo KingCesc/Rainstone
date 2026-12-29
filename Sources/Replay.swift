@@ -84,7 +84,7 @@ struct ReplaySummary: Codable, Equatable, Identifiable {
     var result: String?
     let format: String?
     let gameType: String?
-    let deckName: String?
+    var deckName: String?
     let friendlyHero: String?
     let opponentHero: String?
     let turns: Int
@@ -237,20 +237,17 @@ struct ReplayImporter {
         let history = try archive.list()
         guard FileManager.default.fileExists(atPath: root.path) else { return history }
         var summaries = Dictionary(uniqueKeysWithValues: history.map { ($0.id, $0) })
-        var updates = [String: (deckCode: String?, account: BattleAccount?, observed: ReplaySummary?)]()
+        var updates = [String: (deck: Deck?, account: BattleAccount?, observed: ReplaySummary?)]()
         func fillDeck(_ summary: ReplaySummary, from deck: Deck?) {
-            guard summary.matchMode != .arena, summary.deckCode == nil, let deck,
+            guard summary.matchMode != .arena, summary.deckCode == nil || summary.deckName == nil, let deck,
+                  summary.deckCode == nil || summary.deckCode == deck.code,
                   summary.deckName == nil || summary.deckName == deck.name else { return }
-            updates[summary.id, default: (nil, nil, nil)].deckCode = deck.code
+            updates[summary.id, default: (nil, nil, nil)].deck = deck
         }
         let folders = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
         for folder in folders where folder.lastPathComponent.hasPrefix("Hearthstone_") {
-            let parts = folder.lastPathComponent.split(separator: "_").dropFirst().compactMap { Int($0) }
-            guard parts.count == 6 else { continue }
-            let calendar = Calendar.current
-            let components = DateComponents(year: parts[0], month: parts[1], day: parts[2])
-            guard let day = calendar.date(from: components) else { continue }
-            var decks = DeckLog(sessionHour: parts[3])
+            guard let session = LogSessionTime(folder: folder) else { continue }
+            var decks = DeckLog(session: session)
             var tail = LogTail()
             _ = try tail.read(folder.appendingPathComponent("Decks.log"), reset: {}) { decks.consume($0) }
             var recorder: ReplayRecorder?
@@ -269,11 +266,7 @@ struct ReplayImporter {
                     _ = previous?.consume(line)
                     recorder = nil
                     missingOwner = nil
-                    guard let time = TurnClock.timestamp(line) else { return }
-                    let hoursPerDay = 24
-                    let hour = Int(time) / 3600
-                    let offset = parts[3] - hour > hoursPerDay / 2 ? 1 : 0
-                    guard let date = calendar.date(byAdding: .day, value: offset, to: day) else { return }
+                    guard let time = TurnClock.timestamp(line), let date = session.day(at: time) else { return }
                     let started = date.addingTimeInterval(time)
                     let timestamp = line.split(separator: " ", maxSplits: 2)[1].filter(\.isNumber)
                     let id = "\(folder.lastPathComponent)-\(timestamp)"
@@ -331,7 +324,7 @@ struct ReplayImporter {
             for replay in completed { try archive.save(replay) }
         }
         for (id, update) in updates {
-            summaries[id] = try archive.fillMetadata(id: id, deckCode: update.deckCode,
+            summaries[id] = try archive.fillMetadata(id: id, deckCode: update.deck?.code, deckName: update.deck?.name,
                                                       account: update.account, observed: update.observed)
         }
         return summaries.values.sorted { ($0.started, $0.id) > ($1.started, $1.id) }

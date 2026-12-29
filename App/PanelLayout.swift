@@ -1,6 +1,11 @@
 import CoreGraphics
 import Foundation
 
+extension Board {
+    var allowsCardPools: Bool { !friendly.arena }
+    var allowsDeckSelection: Bool { !live || !friendly.arena }
+}
+
 extension FrogHint {
     func frame(in bounds: CGRect) -> CGRect {
         let spacing = min(bounds.height * 0.36, bounds.width * 0.27)
@@ -17,6 +22,7 @@ struct SecretNotice: Equatable {
     static let maxItems = columns * 3
     let count: Int
     let candidates: Int
+    let emptyText: String
     let hints: [SecretHint]
     let overflow: Int
     let rowHeight: CGFloat
@@ -26,6 +32,7 @@ struct SecretNotice: Equatable {
         guard options.enabled.contains(.secrets), opponent.secretCount > 0 else { return nil }
         count = opponent.secretCount
         candidates = opponent.hints.filter { !$0.known }.count
+        emptyText = opponent.arena ? L("未公开", "Unrevealed") : L("候选待确认", "No candidates yet")
         let limit = opponent.hints.count > Self.maxItems ? Self.maxItems - 1 : Self.maxItems
         hints = Array(opponent.hints.prefix(limit))
         overflow = opponent.hints.count - hints.count

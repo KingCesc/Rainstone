@@ -14,7 +14,7 @@ func testArenaLog() throws {
         for _ in 0..<count { send(time, card + id) }
     }
     func deck(_ time: String) -> [String: Int]? {
-        arena.deck(beforeGameLine: "D \(time).0000000 GameState.DebugPrintPower() - CREATE_GAME")
+        arena.deck(beforeGameLine: "D \(time).0000000 GameState.DebugPrintPower() - CREATE_GAME")?.cards
     }
 
     snapshot("23:55:00", "CS2_029", count: 28)
@@ -22,6 +22,7 @@ func testArenaLog() throws {
     send("23:56:00", card + "CORE_CS2_024")
     precondition(deck("23:57:00") == nil)
     send("23:58:00", active)
+    precondition(arena.deck(beforeGameLine: "D 23:59:00.0000000 CREATE_GAME")?.hero == "HERO_08")
     let first = ["CS2_029": 28, "CORE_CS2_024": 2]
     precondition(deck("23:59:00") == first && deck("00:01:00") == first)
     send("00:02:00", "SetDraftMode - REDRAFTING")
@@ -53,6 +54,12 @@ func testArenaLog() throws {
     send("00:12:00", card + "bad token")
     send("00:12:00", active)
     precondition(deck("00:13:00") == nil)
+    let folder = URL(fileURLWithPath: "Hearthstone_2026_12_29_01_00_00")
+    arena = ArenaLog(session: LogSessionTime(folder: folder))
+    snapshot("20:00:00", "CS2_029")
+    send("20:00:01", active)
+    precondition(deck("02:00:00") == nil && deck("20:01:00") == ["CS2_029": 30])
+    precondition(deck("00:05:00") == ["CS2_029": 30])
     arena = completed
     arena.consume("D invalid SetDraftMode - IN_REWARDS")
     precondition(deck("00:05:00") == nil)

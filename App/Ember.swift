@@ -359,6 +359,7 @@ final class Ember: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func showPool(_ id: String?, friendly: Bool) {
+        guard board.allowsCardPools else { return }
         let game = board.live ? Overlay.gameBounds() : nil
         let poolInGame = game != nil || preview
         guard let bounds = game ?? window.screen?.visibleFrame else { return }
@@ -407,7 +408,9 @@ final class Ember: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let result = record.games == 0 ? L("暂无战绩", "No games") : L("\(record.wins) 胜 \(record.losses) 负 · \(record.games) 局", "\(record.wins)W \(record.losses)L · \(record.games) total")
             right.state.matchup = L("对\(board.opponent.title) · \(result)", "vs. \(L10n.label(board.opponent.title)) · \(result)")
         }
-        if let pool, pool.isVisible, let host = pool.contentView as? NSHostingView<PoolBrowser> {
+        if let pool, pool.isVisible, !board.allowsCardPools {
+            pool.orderOut(nil)
+        } else if let pool, pool.isVisible, let host = pool.contentView as? NSHostingView<PoolBrowser> {
             let context = host.rootView.context.viewingOpponent ? board.opponentPoolContext : board.poolContext
             if host.rootView.context != context { host.rootView.context = context }
         }

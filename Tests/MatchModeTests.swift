@@ -52,10 +52,10 @@ func testMatchModes() throws {
         precondition(!Board(state: state, catalog: catalog, manual: nil).friendly.hasDeck)
     }
     for type in ["GT_ARENA", "GT_UNDERGROUND_ARENA", "GT_ARENA_PLAYER_VS_AI", "GT_UNDERGROUND_ARENA_PLAYER_VS_AI"] {
-        let game = start(type)
+        var game = start(type)
         precondition(game.active && game.mode == .arena && game.localPlayer == 1)
-        func board(_ draft: [String: Int]? = nil) -> Board {
-            let match = Match(game: game, deck: pinned, time: "", arenaDeck: draft)
+        func board(_ draft: [String: Int]? = nil, hero: String = "HERO_06") -> Board {
+            let match = Match(game: game, deck: pinned, time: "", arenaDeck: draft.map { ArenaDeck(hero: hero, cards: $0) })
             return Board(state: TrackerState(live: match), catalog: catalog, manual: pinned, opposing: pinned)
         }
         let unknown = board()
@@ -70,5 +70,15 @@ func testMatchModes() throws {
         precondition(DrawOdds(side: full).chance("CS2_029", draws: 1) == 1)
         let stale = board(["CS2_029": 3]).friendly
         precondition(!stale.hasDeck && stale.warning != nil && stale.cards.map(\.id) == ["EDR_270"])
+        let matching = ["EDR_270": 1, "CS2_029": 2]
+        precondition(!board(matching, hero: "HERO_08").friendly.hasDeck)
+        precondition(board(matching, hero: "HERO_06a").friendly.hasDeck)
+        func power(_ event: String) { game.consume("GameState.DebugPrintPower() - " + event) }
+        power("TAG_CHANGE Entity=4 tag=ZONE value=DECK")
+        precondition(!board(["CS2_029": 3]).friendly.hasDeck && board(matching).friendly.hasDeck)
+        power("SHOW_ENTITY - Updating Entity=5 CardID=EDR_270")
+        power("tag=ZONE value=HAND")
+        precondition(!board(matching).friendly.hasDeck)
+        precondition(board(["EDR_270": 2, "CS2_029": 1]).friendly.hasDeck)
     }
 }

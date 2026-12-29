@@ -1,5 +1,24 @@
 import Foundation
 
+struct LogSessionTime {
+    private let day: Date
+    private let start: TimeInterval
+
+    init?(folder: URL) {
+        let parts = folder.lastPathComponent.split(separator: "_").dropFirst().compactMap { Int($0) }
+        guard parts.count == 6, (0..<24).contains(parts[3]), (0..<60).contains(parts[4]), (0..<60).contains(parts[5]),
+              let date = Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return nil }
+        day = date
+        start = TimeInterval((parts[3] * 60 + parts[4]) * 60 + parts[5])
+    }
+
+    func dayOffset(for time: TimeInterval) -> Int { time < start ? 1 : 0 }
+
+    func day(at time: TimeInterval) -> Date? {
+        Calendar.current.date(byAdding: .day, value: dayOffset(for: time), to: day)
+    }
+}
+
 struct LogTail {
     private var offset: UInt64 = 0
     private var inode: UInt64?
@@ -46,7 +65,7 @@ struct Match {
     let game: PowerGame
     let deck: Deck?
     let time: String
-    var arenaDeck: [String: Int]? = nil
+    var arenaDeck: ArenaDeck? = nil
 }
 
 struct TrackerState {
@@ -72,18 +91,25 @@ final class Session {
     let folder: URL
     private var deckFile = LogTail()
     private var arenaFile = LogTail()
-    private var arena = ArenaLog()
+    private let sessionTime: LogSessionTime?
+    private var arena: ArenaLog
     private var powerFile = LogTail()
-    private(set) var decks = DeckLog()
+    private(set) var decks: DeckLog
     private(set) var game = PowerGame()
     private var previousStart = ""
     private(set) var previous: Match?
 
-    init(folder: URL) { self.folder = folder }
+    init(folder: URL) {
+        self.folder = folder
+        sessionTime = LogSessionTime(folder: folder)
+        arena = ArenaLog(session: sessionTime)
+        decks = DeckLog(session: sessionTime)
+    }
 
     var match: Match {
-        let parts = folder.lastPathComponent.split(separator: "_")
-        let day = parts.count >= 4 ? parts[2...3].joined(separator: "/") : ""
+        let date = TurnClock.timestamp(game.startLine).flatMap { sessionTime?.day(at: $0) }
+        let day = date.map { String(format: "%02d/%02d", Calendar.current.component(.month, from: $0),
+                                    Calendar.current.component(.day, from: $0)) } ?? ""
         let time = game.startLine.split(separator: " ").dropFirst().first?.prefix(5) ?? ""
         let isArena = game.mode == .arena
         let deck = isArena ? nil : decks.selected(beforeGameLine: game.startLine, afterGameLine: previousStart)
@@ -93,12 +119,19 @@ final class Session {
 
     func update() throws -> Bool {
         let deckChanged = try deckFile.read(folder.appendingPathComponent("Decks.log")) {
-            let hour = folder.lastPathComponent.split(separator: "_").suffix(3).first.flatMap { Int($0) }
-            decks = DeckLog(sessionHour: hour)
+            decks = DeckLog(session: sessionTime)
         } consume: { decks.consume($0) }
-        let arenaChanged = try arenaFile.read(folder.appendingPathComponent("Arena.log")) {
-            arena = ArenaLog()
-        } consume: { arena.consume($0) }
+        let previousArena = arena
+        let arenaChanged: Bool
+        do {
+            arenaChanged = try arenaFile.read(folder.appendingPathComponent("Arena.log")) {
+                arena = ArenaLog(session: sessionTime)
+            } consume: { arena.consume($0) }
+        } catch {
+            arenaChanged = previousArena.deck(beforeGameLine: game.startLine) != nil
+            arenaFile = LogTail()
+            arena = ArenaLog(session: sessionTime)
+        }
         let powerChanged = try powerFile.read(folder.appendingPathComponent("Power.log")) {
             game = PowerGame()
             previousStart = ""

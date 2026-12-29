@@ -256,7 +256,7 @@ struct Dashboard: View {
     }
 
     @ViewBuilder private var deckMenu: some View {
-        if board.live && board.friendly.arena {
+        if !board.allowsDeckSelection {
             Label(board.friendly.title, systemImage: "rectangle.stack").foregroundStyle(Color.jade)
         } else {
             constructedDeckMenu
@@ -391,7 +391,7 @@ struct Dashboard: View {
                     HStack {
                         deckMenu
                         Spacer()
-                        if !board.friendly.arena {
+                        if board.allowsCardPools {
                             Button(L("查看卡池", "Card pools")) { command(true, .pool(board.poolContext.source)) }.buttonStyle(.bordered)
                         }
                         Button(graveyard ? L("返回牌表", "Back to deck") : L("查看坟场", "Graveyard"), action: toggleGraveyard).buttonStyle(.bordered)
@@ -507,7 +507,7 @@ struct Dashboard: View {
                                 Spacer()
                                 deckMenu
                             }
-                            Text(board.live && board.friendly.arena
+                            Text(!board.allowsDeckSelection
                                  ? L("竞技场只使用本轮选牌记录，暂时停用固定构筑。", "Arena uses only this draft. Pinned decks are paused.")
                                  : manual == nil ? L("根据炉石对战日志自动选择套牌。", "Automatically select your deck from Hearthstone logs.") : L("手动选择将在切回自动识别或退出记牌器时失效。", "Your selection lasts until you switch back to Auto-detect or quit Rainstone."))
                                 .font(.callout).foregroundStyle(Color.mist)
@@ -621,13 +621,13 @@ struct Dashboard: View {
             case .history: HistoryView(model: history, catalog: catalog)
             case .decks:
                 DeckLibraryView(library: library, history: history, catalog: catalog, manual: manual,
-                                select: select, hover: { hover(true, $0) }, openMatch: { id in
+                                allowsDeckSelection: board.allowsDeckSelection, select: select, hover: { hover(true, $0) }, openMatch: { id in
                                     history.openMatch(id)
                                     navigate(.history)
                                 })
                     .id(activeID)
             case .cards:
-                CardLibraryView(catalog: catalog, openPool: { command(true, .pool($0)) })
+                CardLibraryView(catalog: catalog, openPool: board.allowsCardPools ? { command(true, .pool($0)) } : nil)
             case .settings: settings
             case .about: about
             }
