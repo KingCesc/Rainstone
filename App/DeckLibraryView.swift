@@ -20,6 +20,7 @@ struct DeckLibraryView: View {
     @ObservedObject var history: HistoryModel
     let catalog: Catalog
     let manual: Deck?
+    let allowsDeckSelection: Bool
     let select: (Deck?) -> Void
     let hover: (String?) -> Void
     let openMatch: (String) -> Void
@@ -253,7 +254,7 @@ struct DeckLibraryView: View {
                 Button(fixed ? L("恢复自动识别", "Auto-Detect") : L("用于记牌", "Track Deck")) {
                     select(fixed ? nil : deck)
                     message = fixed ? L("已恢复自动识别", "Auto-detection enabled") : L("已固定记牌套牌", "Deck pinned for tracking")
-                }
+                }.disabled(!allowsDeckSelection)
                 Spacer()
                 if !game && imported {
                     Button { confirmRemoval = true } label: { Image(systemName: "trash") }.help(L("移除本地套牌", "Remove local deck"))

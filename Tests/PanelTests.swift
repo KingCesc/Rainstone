@@ -27,6 +27,19 @@ func testAttackComponent() {
 }
 
 func testPanels() throws {
+    let catalog = try Catalog(url: testCatalogURL)
+    for type in ["GT_ARENA", "GT_UNDERGROUND_ARENA", "GT_RANKED", "GT_CASUAL", "GT_VS_FRIEND"] {
+        var game = PowerGame()
+        game.consume("GameState.DebugPrintPower() - CREATE_GAME")
+        game.consume("GameState.DebugPrintGame() - GameType=\(type)")
+        let match = Match(game: game, deck: nil, time: "")
+        let live = Board(state: TrackerState(live: match), catalog: catalog, manual: nil)
+        let preview = Board(state: TrackerState(previous: match), catalog: catalog, manual: nil)
+        let constructed = game.mode != .arena
+        precondition(live.allowsCardPools == constructed && live.allowsDeckSelection == constructed)
+        precondition(preview.allowsCardPools == constructed && preview.allowsDeckSelection)
+    }
+
     let suite = UUID().uuidString
     let defaults = UserDefaults(suiteName: suite)!
     defer { defaults.removePersistentDomain(forName: suite) }
@@ -373,6 +386,9 @@ func testPanels() throws {
         precondition(noticeFrame.frame.maxY < bounds.maxY - height * 0.14)
         manySecrets.hints = []
         precondition(notice(manySecrets)?.count == 2)
+        precondition(notice(manySecrets)?.emptyText == "候选待确认")
+        manySecrets.arena = true
+        precondition(notice(manySecrets)?.emptyText == "未公开")
         secretOptions.enabled.remove(.secrets)
         precondition(notice(opponent) == nil)
         let hints = (0..<3).map { FrogHint(index: $0, name: "蛮鱼挑战者", reason: "攻击力 4，应为 3").frame(in: bounds) }

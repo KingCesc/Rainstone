@@ -26,11 +26,14 @@ final class ReplayArchive {
         try write(header: encoder.encode(replay.summary), frames: encoder.encode(replay.frames), to: url)
     }
 
-    func fillMetadata(id: String, deckCode: String?, account: BattleAccount?, observed: ReplaySummary? = nil) throws -> ReplaySummary {
+    func fillMetadata(id: String, deckCode: String?, deckName: String? = nil, account: BattleAccount?, observed: ReplaySummary? = nil) throws -> ReplaySummary {
         let url = try file(for: id)
         let replay = try read(url)
         var summary = replay.summary
-        if summary.deckCode == nil { summary.deckCode = deckCode }
+        if summary.matchMode != .arena, let deckCode, summary.deckCode == nil || summary.deckCode == deckCode {
+            summary.deckCode = deckCode
+            summary.deckName = summary.deckName ?? deckName
+        }
         if summary.account == nil { summary.account = account }
         if let observed, observed.id == id, observed.started == summary.started,
            let owner = summary.account?.id, observed.account?.id == owner,

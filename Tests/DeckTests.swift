@@ -37,6 +37,16 @@ func testDeck() throws {
     record("00:06:00", finding, "损坏", 3, "!")
     precondition(log.selected == nil && log.decks.count == 2)
 
+    let folder = URL(fileURLWithPath: "Hearthstone_2026_12_27_10_30_00")
+    var longSession = DeckLog(session: LogSessionTime(folder: folder))
+    for text in [finding, "### 次日好友", "# Deck ID: 1", code] {
+        longSession.consume("I 00:00:01.0000000 \(text)")
+    }
+    let ranked = "D 23:50:00.0000000 CREATE_GAME"
+    let friendly = "D 00:00:02.0000000 CREATE_GAME"
+    precondition(longSession.selected(beforeGameLine: ranked) == nil)
+    precondition(longSession.selected(beforeGameLine: friendly, afterGameLine: ranked)?.code == code)
+
     let catalog = try Catalog(url: testCatalogURL)
     let pasted = Deck.pasted("### 测试 一\r\n# 职业\r\n \(code) \r\n# 导入说明", catalog: catalog)!
     precondition(pasted == deck && pasted.build.sideboards == [128: [99: 1]])
@@ -115,14 +125,19 @@ func testDeck() throws {
     precondition(state.scoped(to: first.id).decks.decks.isEmpty && state.scoped(to: second.id).decks.decks == log.decks)
     precondition(TrackerState(decks: log).scoped(to: second.id).decks.decks.isEmpty)
 
-    func summary(_ deck: Deck?, _ result: String?, opponent: String? = nil) -> ReplaySummary {
-        ReplaySummary(id: UUID().uuidString, started: Date(), result: result, format: nil, gameType: nil,
+    func summary(_ deck: Deck?, _ result: String?, opponent: String? = nil, type: String? = nil) -> ReplaySummary {
+        ReplaySummary(id: UUID().uuidString, started: Date(), result: result, format: nil, gameType: type,
                       deckName: deck?.name, friendlyHero: nil, opponentHero: opponent, turns: 1, duration: 1, deckCode: deck?.code)
     }
     let results = DeckResults([summary(renamed, "胜利"), summary(noSideboard, "胜利"), summary(noSideboard, "失败"),
                                summary(renamed, "平局"), summary(renamed, nil), summary(pasted, "失败"), summary(nil, "胜利")])
     precondition(results[renamed].wins == 2 && results[noSideboard].losses == 1 && results[renamed].winRate == "66.7%")
     precondition(results[pasted].winRate == "0.0%" && results[bare].winRate == "—" && results.unmatched == 1)
+
+    let modes = DeckResults([summary(renamed, "胜利", type: "GT_FRIENDLY"), summary(renamed, "失败", type: "GT_CASUAL"),
+                             summary(renamed, "胜利", type: "GT_ARENA"), summary(nil, "失败", type: "GT_ARENA")])
+    precondition(modes[renamed] == DeckResults.Record(wins: 1, losses: 1) && modes.unmatched == 0)
+    precondition(modes.matches(for: [renamed]).count == 2)
 
     var win = summary(renamed, "胜利", opponent: "HERO_01")
     win.opening = ReplayOpening(offered: ["A", "A", "B"], kept: ["A"])

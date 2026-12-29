@@ -37,6 +37,8 @@ import Foundation
     precondition(deck.name == "Imported Warrior Deck" && deck.matches("wild", catalog: catalog))
     let summary = ReplaySummary(id: "old", started: Date(), result: "胜利", format: "FT_WILD", gameType: "GT_RANKED",
                                 deckName: "旧套牌", friendlyHero: "HERO_01", opponentHero: "HERO_08", turns: 1, duration: 30, deckCode: code)
+    precondition(summary.modeTitle == "Wild Ranked" && MatchMode.arena.title == "Arena")
+    precondition(MatchMode.friendly.title == "Friendly" && MatchMode.casual.title == "Casual")
     precondition(ReplayFilter(result: "胜利", deckName: "旧套牌", profession: "法师").matches(summary, catalog: catalog))
     precondition(DeckResults([summary]).record(for: deck, against: "法师", catalog: catalog).wins == 1)
     precondition(L10n.label(summary.result!) == "Win")

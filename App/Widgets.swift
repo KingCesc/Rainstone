@@ -20,7 +20,7 @@ struct SecretCallout: View {
             .font(.system(size: row * 0.61, weight: .bold)).foregroundStyle(Color.brass)
             .padding(.horizontal, 7).frame(height: row + 3).background(Color.purple.opacity(0.34))
             if notice.hints.isEmpty {
-                Text(L("候选待确认", "No candidates yet")).foregroundStyle(Color.mist)
+                Text(notice.emptyText).foregroundStyle(Color.mist)
             } else {
                 let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: SecretNotice.columns)
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 0) {

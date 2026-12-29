@@ -4,7 +4,7 @@
 
 | 场景 | 读取、保存或发送的内容 |
 | --- | --- |
-| 识别对局 | 从 `/Applications/Hearthstone/Logs/Hearthstone_*/` 读取 Power.log、Decks.log，包括账号标识、玩家昵称、套牌、时间和对局事件。应用不修改原始日志 |
+| 识别对局 | 从 `/Applications/Hearthstone/Logs/Hearthstone_*/` 读取 Power.log、Decks.log，包括账号标识、玩家昵称、套牌、时间和对局事件。v3.0.0 测试版还会在同一目录中读取可选的 Arena.log，用于识别本轮竞技场牌表。应用只读本机日志，不修改原始文件 |
 | 账号和套牌 | 在标准版的 macOS 偏好域 `local.rainstone.tracker` 保存账号标识、昵称、套牌和设置。切换档案用于过滤显示，同一 macOS 用户仍可查看其他档案 |
 | 对战历史 | 启动和对局结束时自动从日志导入符合条件的对局，在 `~/Library/Application Support/炉边记牌/Replays/` 按局保存明文 JSONL，可能含本方账号标识、双方昵称、套牌代码、时间、战绩和回放帧。沿用旧目录，无定时清理 |
 | 卡表 | 启动时及运行期间每 6 小时向 `api.hearthstonejson.com` 请求最新卡表的 XML 文件头。首次使用、发现新版或缓存失效时下载对应版本的中文 JSON 与含英文卡牌资料的 XML。请求包含版本、语言或字节范围，服务方可见 IP 与请求时间。生成的标准与完整卡表保存在 `~/Library/Application Support/local.rainstone.tracker/Catalog/`，不写入应用包 |

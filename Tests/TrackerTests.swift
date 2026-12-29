@@ -15,6 +15,8 @@ import Foundation
         try testCatalog()
         try testPools()
         try testPower()
+        try testArenaLog()
+        try testMatchModes()
         try testTurnClock()
         try testCardEffects()
         try testPanels()
@@ -231,9 +233,13 @@ import Foundation
                            "tag=ZONE value=DECK", "TAG_CHANGE Entity=1 tag=TURN value=1",
                            "SHOW_ENTITY - Updating Entity=4 CardID=CORE_CS2_029", "tag=ZONE value=HAND"])
         start.append(Data("D 23:01:03.0000000 GameState.DebugPrintGame() - GameType=GT_RANKED\n".utf8))
+        let arena = session.appendingPathComponent("Arena.log")
+        try files.createDirectory(at: arena, withIntermediateDirectories: false)
         try start.write(to: power)
         let catalog = try Catalog(url: testCatalogURL)
         let state = monitor.poll()!
+        precondition(monitor.poll() == nil)
+        try files.removeItem(at: arena)
         let board = Board(state: state, catalog: catalog, manual: nil)
         precondition(board.live && board.friendly.hand == 1 && board.friendly.remaining == 1)
         precondition(board.friendly.title == "测试" && board.friendly.warning == nil)

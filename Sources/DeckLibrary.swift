@@ -103,7 +103,7 @@ struct DeckResults {
 
     init(_ matches: [ReplaySummary] = []) {
         var seen = Set<String>()
-        for match in matches where seen.insert(match.id).inserted {
+        for match in matches where match.matchMode != .arena && seen.insert(match.id).inserted {
             guard let code = match.deckCode, let deck = Deck(code: code, name: match.deckName ?? L("历史构筑", "Archived Deck")) else {
                 if match.result == "胜利" || match.result == "失败" { unmatched += 1 }
                 continue

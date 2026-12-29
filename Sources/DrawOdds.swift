@@ -21,7 +21,7 @@ struct DrawOdds {
             return row.count > 0 ? row : nil
         }
         randomCount = rest.reduce(0) { $0 + $1.count }
-        if side.code == nil { unavailable = L("未识别套牌", "No deck detected") }
+        if !side.hasDeck { unavailable = L("未识别套牌", "No deck detected") }
         else if !side.unrevealedShuffles.isEmpty { unavailable = L("洗入牌未全部公开", "Unknown shuffles") }
         else if side.warning != nil || randomCount + placed.values.reduce(0, +) != total {
             unavailable = L("牌库数量不符", "Deck size mismatch")

@@ -117,7 +117,8 @@ struct Deck: Hashable {
 struct DeckLog {
     private var records: [(id: String, deck: Deck)] = []
     private var matches: [(time: String, deck: Deck?)] = []
-    private var firstHour: Int?
+    private let session: LogSessionTime?
+    private var firstEvent: TimeInterval?
     private var finding = false
     private var name: String?
     private var id: String?
@@ -125,29 +126,30 @@ struct DeckLog {
     var decks: [Deck] { records.map(\.deck) }
     var selected: Deck? { matches.last?.deck }
 
+    init(session: LogSessionTime? = nil) { self.session = session }
+
+    private func dayOffset(for time: TimeInterval) -> Int {
+        if let session { return session.dayOffset(for: time) }
+        guard let firstEvent, time < firstEvent else { return 0 }
+        return elapsedSince(firstEvent, at: time) > 0 ? 1 : 0
+    }
+
     private func split(_ line: String) -> (String, String) {
         let parts = line.split(separator: " ", maxSplits: 2)
-        guard parts.count == 3, parts[0].count == 1, parts[1].contains(":") else { return ("", line) }
-        return (String(parts[1]), String(parts[2]))
+        guard parts.count == 3, parts[0].count == 1, let time = TurnClock.timestamp(line) else { return ("", line) }
+        return ("\(dayOffset(for: time))\(parts[1])", String(parts[2]))
     }
 
-    private func sessionTime(_ time: String) -> String {
-        let halfDayHours = 12
-        let hour = Int(time.prefix(2)) ?? 0
-        let nextDay = (firstHour ?? hour) - hour > halfDayHours
-        return (nextDay ? "1" : "0") + time
-    }
-
-    func selected(beforeGameLine line: String) -> Deck? {
+    func selected(beforeGameLine line: String, afterGameLine previous: String = "") -> Deck? {
         let (time, _) = split(line)
-        guard !time.isEmpty else { return selected }
-        let start = sessionTime(time)
-        return matches.last { $0.time <= start }?.deck
+        guard !time.isEmpty else { return previous.isEmpty ? selected : nil }
+        let (prior, _) = split(previous)
+        return matches.last { prior < $0.time && $0.time <= time }?.deck
     }
 
     mutating func consume(_ line: String) {
         let (time, body) = split(line.trimmingCharacters(in: .whitespacesAndNewlines))
-        if firstHour == nil { firstHour = Int(time.prefix(2)) }
+        if session == nil && firstEvent == nil { firstEvent = TurnClock.timestamp(line) }
         let deckHeader = "### "
         let idHeader = "# Deck ID: "
         if body.hasSuffix(":") && !body.hasPrefix(deckHeader) {
@@ -161,7 +163,7 @@ struct DeckLog {
             id = String(body.dropFirst(idHeader.count))
         } else if let name, let id {
             let deck = Deck(code: body, name: name)
-            if finding { matches.append((sessionTime(time), deck)) }
+            if finding { matches.append((time, deck)) }
             if let deck {
                 records.removeAll { $0.id == id }
                 records.insert((id, deck), at: 0)

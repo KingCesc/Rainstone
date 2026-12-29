@@ -250,6 +250,7 @@ struct PowerGame {
     private enum Phase { case waiting, active, completed, unsupported }
     private var phase = Phase.waiting
     private(set) var gameCount = 0
+    private(set) var startLine = ""
     private var gameSeed: String?
     private var pendingStart: String?
     var active: Bool { phase == .active }
@@ -263,6 +264,7 @@ struct PowerGame {
     private var halfTurn = 0
     private(set) var format: String?
     private(set) var gameType: String?
+    var mode: MatchMode? { MatchMode(gameType: gameType) }
     private(set) var friendlyResult: String?
     private(set) var localPlayer: Int?
     private(set) var friendlyDeaths: [String] = []
@@ -339,6 +341,12 @@ struct PowerGame {
         return entities[id]?.publicCard
     }
     var friendlyDeckCount: Int { count("DECK", localPlayer) }
+    var knownStartingDeck: (size: Int, cards: [String: Int])? {
+        guard let localPlayer, !offered.isEmpty else { return nil }
+        let original = entities.values.filter { $0.initialDeck == localPlayer }
+        let known = original.compactMap(\.firstCard)
+        return (original.count, Dictionary(known.map { ($0, 1) }, uniquingKeysWith: +))
+    }
     var friendlyHandCount: Int { count("HAND", localPlayer) }
     var opponentDeckCount: Int { count("DECK", opponent) }
     var opponentHandCount: Int { count("HAND", opponent) }
@@ -579,6 +587,7 @@ struct PowerGame {
         let known = active.compactMap(\.publicCard)
         let standard = format == "FT_STANDARD"
         let visible = catalog.secretHints(ids: known, classes: [], hero: hero, standard: standard)
+        if mode == .arena { return SecretReport(hints: visible, excluded: 0, reasons: []) }
         var remaining = [String: SecretHint]()
         var reasons = [String]()
         var all = Set<String>()
@@ -694,6 +703,7 @@ struct PowerGame {
     private mutating func beginGame(_ line: String) {
         let next = gameCount + 1
         self = PowerGame()
+        startLine = line
         clock.consume(line)
         gameCount = next
     }
@@ -774,10 +784,8 @@ struct PowerGame {
             return
         }
         if event.hasPrefix("DebugPrintGame() - GameType="), gameCount > 0, phase == .waiting {
-            let mode = value("GameType=", in: event)
-            gameType = mode.map(String.init)
-            let constructed = mode == "GT_RANKED" || mode == "GT_CASUAL" || mode == "GT_FRIENDLY"
-            phase = constructed ? .active : .unsupported
+            gameType = value("GameType=", in: event).map(String.init)
+            phase = mode == nil ? .unsupported : .active
             return
         }
         let playerPrefix = "DebugPrintGame() - PlayerID="
