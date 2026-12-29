@@ -137,7 +137,9 @@
 
 ## 日志和限制
 
-应用在本机读取 `/Applications/Hearthstone/Logs/Hearthstone_*/` 下的 `Decks.log` 和 `Power.log`。它会跟随新会话，不修改游戏、HSTracker 或日志配置。卡名、费用和职业来自下载后在本机生成的卡表。浮窗显示时仅监听鼠标右键按下事件来判断穿透区域的点击，隐藏后停止监听。
+应用在本机读取 `/Applications/Hearthstone/Logs/Hearthstone_*/` 下的 `Decks.log` 和 `Power.log`。它会跟随新会话，不修改游戏、HSTracker 或日志配置。卡名、费用和职业来自下载后在本机生成的卡表。
+
+当前源码仅在可见且未锁定的浮窗中有支持右键查看卡池的牌行或手牌标记时监听全局右键。全部隐藏、锁定或不再有可响应的目标时，监听会停止。使用 v2.13.0 时，请点「结束预览」或「隐藏浮窗」停止监听，详见[隐私说明](../PRIVACY.md)。
 
 卡图优先读取 `~/Library/Caches/local.rainstone.tracker/CardArt/`，其次读取 HSTracker 的本地图片。核心版与原版的牌名、效果、费用、职业、类型、属性及稀有度一致时可共用本地卡面。横条图、中文卡面和英文卡面分开缓存。主窗口可按英雄卡牌 ID 请求原画。浏览卡牌库、来源列表或公开卡池时，当前语言下缺少或已缓存满 24 小时的卡面按卡牌 ID 从 [HearthstoneJSON 卡图服务](https://hearthstonejson.com/docs/images.html)更新。更新失败时保留本机图片，缺图时显示相应语言的信息卡。浮窗、本局牌库、使用记录、死亡记录和地图二次选择的候选只读取本地图片。应用不会上传对局日志或套牌代码。
 

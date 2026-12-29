@@ -33,7 +33,7 @@
 ### 权限与日志
 
 - 安装到个人目录通常无需管理员权限。雨石需要读取 `/Applications/Hearthstone/Logs/` 中的对局日志，在个人资料库写入设置、回放和缓存。没有日志时先[核对游戏日志](#核对游戏日志)。
-- 应用读取前台进程、窗口位置和大小，浮窗可见时监听鼠标右键。它不截取屏幕、不监听全局键盘输入、不向游戏发送操作。正常使用无需主动授予辅助功能、录屏、输入监控或完全磁盘访问权限。不同系统版本和受管理设备可能另有限制。
+- 应用读取前台进程、窗口位置和大小，使用全局右键监听判断是否点击了浮窗中的卡池入口。v2.13.0 与当前源码的监听条件见[隐私说明](../PRIVACY.md)。它不截取屏幕、不监听全局键盘输入、不向游戏发送操作。正常使用无需主动授予辅助功能、录屏、输入监控或完全磁盘访问权限。不同系统版本和受管理设备可能另有限制。
 - 卡表与卡图分别需要访问 `api.hearthstonejson.com` 和 `art.hearthstonejson.com`。只有下载私有安装包时需要 GitHub 仓库权限。运行和更新卡表无需 GitHub 登录或令牌。
 
 ## 选择安装方式
@@ -135,19 +135,25 @@ ScreenPrinting=false
 
 **从旧标识升级**　自雨石 2.12.4（构建 44）起使用通用应用标识 `local.rainstone.tracker`。从更早的安装包升级时，回放目录不变。旧标识下的设置与套牌不会自动转移，卡表和卡图可重新下载。
 
-若要沿用旧设置和套牌，先按 ⌘Q 退出雨石，在替换旧应用前执行以下命令。命令会读取已安装应用的标识，备份偏好，并且只在新偏好域尚不存在时导入。若旧应用安装在其他目录，请先修改第一行路径。备份可能含账号标识和套牌，请勿上传。
+若要沿用旧设置和套牌，先按 ⌘Q 退出雨石，在替换旧应用前执行以下命令。命令会读取已安装应用的标识，把偏好备份到 `~/Library/Application Support/local.rainstone.tracker/Backups/`，并且只在新偏好域尚不存在时导入。若旧应用安装在其他目录，请先修改第一行路径。备份可能含账号标识和套牌，请勿上传。
 
 ```sh
 app="$HOME/Applications/雨石.app"
-old_id=$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")
-new_id=local.rainstone.tracker
-backup="$HOME/Desktop/Rainstone-$(date +%Y%m%d-%H%M%S).plist"
-if [ -n "$old_id" ] && defaults export "$old_id" "$backup"; then
+(
+    umask 077
+    old_id=$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist") || exit 1
+    defaults read "$old_id" >/dev/null || exit 1
+    new_id=local.rainstone.tracker
+    backups="$HOME/Library/Application Support/$new_id/Backups"
+    mkdir -p "$backups" || exit 1
+    backup="$backups/Rainstone-$(date +%Y%m%d-%H%M%S).plist"
+    defaults export "$old_id" "$backup" || exit 1
     if [ "$old_id" != "$new_id" ] && ! defaults read "$new_id" >/dev/null 2>&1; then
         defaults import "$new_id" "$backup"
     fi
-fi
+)
 ```
 
 - **升级**　备份旧应用和 `~/Library/Application Support/炉边记牌/Replays/`，然后替换应用或在新源码目录执行 `make run`。不要同时启动新旧版本。若需回退，先退出新版，再恢复备份的应用。
 - **卸载**　退出后把 `~/Applications/Rainstone.app` 移到废纸篓。卸载应用会保留历史、设置、卡表和卡图缓存和游戏原始日志。各自位置见[隐私说明](../PRIVACY.md)。曾手动改过游戏日志配置的，可单独恢复备份。
+- **迁移后的清理**　确认不再需要回退后，可清理旧应用标识对应的偏好和上述备份目录中的迁移文件。若曾按旧手册操作，也请检查桌面上的 `Rainstone-日期-时间.plist` 及同步副本。新旧应用标识相同时共用设置，请勿误删。

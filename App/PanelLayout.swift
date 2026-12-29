@@ -138,6 +138,12 @@ struct PanelState: Equatable {
     var tab: PanelTab = .deck {
         didSet { page = 0 }
     }
+
+    func needsRightClickMonitor(groups: [PanelGroup], markers: [HandDetail]) -> Bool {
+        guard !locked else { return false }
+        return groups.contains { $0.cards.contains { $0.hasPool && !$0.id.isEmpty } }
+            || markers.contains { $0.poolSource != nil }
+    }
 }
 
 enum PanelCommand {
