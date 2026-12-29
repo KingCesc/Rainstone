@@ -1,6 +1,6 @@
 import SwiftUI
 
-let trackerName = "雨石"
+let trackerName = L("雨石", "Rainstone")
 
 extension Color {
     static let brass = Color(red: 1, green: 0.77, blue: 0.39)
@@ -99,17 +99,19 @@ struct Strip: View {
                 .shadow(color: .black, radius: 1.5, y: 1)
             Spacer(minLength: 0)
             if let origin = card.origin {
+                let generated = origin.hasSuffix(L("生成", "Created")) || origin.contains(L("起手币", "Coin"))
                 Text(origin).font(.system(size: height * 0.48, weight: .semibold))
-                    .foregroundStyle(card.unselected ? Color.mist : (origin.hasSuffix("生成") || origin.contains("起手币") ? Color.brass : Color.jade))
+                    .foregroundStyle(card.unselected ? Color.mist : (generated ? Color.brass : Color.jade))
+                    .lineLimit(1).minimumScaleFactor(0.69)
                     .padding(.horizontal, 4).frame(height: height * 0.84)
-                    .background(Color.ink.opacity(0.92)).fixedSize()
+                    .background(Color.ink.opacity(0.92)).fixedSize(horizontal: !L10n.isEnglish, vertical: true)
             }
             if card.count > 1 || (card.origin == nil && (card.rarity == "LEGENDARY" || card.generated)) {
                 badge.padding(.trailing, 1)
             }
             if let options = card.options {
                 let expanded = expandedDiscovery == options.index
-                let label = expanded ? "收起未选牌" : "查看 \(options.cards.count) 张未选牌"
+                let label = expanded ? L("收起未选牌", "Hide other options") : L("查看 \(options.cards.count) 张未选牌", "Show other options (\(options.cards.count))")
                 Button { action(.discovery(options.index)) } label: {
                     HStack(spacing: 1) {
                         Text(String(options.cards.count))
@@ -178,8 +180,9 @@ struct DeckPanel: View {
                 ForEach(PanelTab.allCases, id: \.self) { tab in
                     let selected = state.tab == tab
                     Button { action(.tab(tab)) } label: {
-                        Text(tab.rawValue).fontWeight(.semibold)
+                        Text(tab.title).fontWeight(.semibold)
                             .foregroundStyle(selected ? Color.jade : Color.mist)
+                            .lineLimit(1).minimumScaleFactor(0.7)
                             .frame(maxWidth: .infinity).frame(height: bar)
                             .background(Color.jade.opacity(selected ? 0.12 : 0))
                             .overlay(alignment: .bottom) {
@@ -187,11 +190,11 @@ struct DeckPanel: View {
                             }.contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help(tab == .history ? "坟场和发现记录" : "牌库和手牌")
+                    .help(tab == .history ? L("坟场和发现记录", "Graveyard and Discover history") : L("牌库和手牌", "Deck and hand"))
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             } else {
-                let label = friendly ? trackerName : side.playerName ?? "对手"
+                let label = friendly ? trackerName : side.playerName ?? L("对手", "Opponent")
                 Image(systemName: "circle.grid.3x3.fill").foregroundStyle(Color.mist).padding(.leading, 6)
                 Text(state.message ?? label).padding(.leading, 4).lineLimit(1).minimumScaleFactor(0.7)
                     .foregroundStyle(friendly ? Color.mist : Color.parchment).help(label)
@@ -200,14 +203,14 @@ struct DeckPanel: View {
             if inlineTurns {
                 if let attack = side.attack {
                     Image(systemName: "bolt.fill").foregroundStyle(Color.brass)
-                    Text("场攻 \(attack)").padding(.leading, 3).padding(.trailing, 7)
-                        .help("随从 \(attack - side.heroAttack)  ·  英雄 \(side.heroAttack)")
+                    Text(L("场攻 \(attack)", "Attack \(attack)")).padding(.leading, 3).padding(.trailing, 7)
+                        .help(L("随从 \(attack - side.heroAttack)  ·  英雄 \(side.heroAttack)", "Minions \(attack - side.heroAttack)  ·  Hero \(side.heroAttack)"))
                 }
             } else {
-                icon(state.locked ? "lock.fill" : "lock.open", state.locked ? "解锁" : "锁定浮窗", .lock, bar)
-                icon("gearshape.fill", "设置", .settings, bar)
-                icon(state.minimized ? "plus" : "minus", state.minimized ? "展开" : "收起", .minimize, bar)
-                icon("xmark", "隐藏对局浮窗", .hide, bar)
+                icon(state.locked ? "lock.fill" : "lock.open", state.locked ? L("解锁", "Unlock") : L("锁定浮窗", "Lock overlay"), .lock, bar)
+                icon("gearshape.fill", L("设置", "Settings"), .settings, bar)
+                icon(state.minimized ? "plus" : "minus", state.minimized ? L("展开", "Expand") : L("收起", "Collapse"), .minimize, bar)
+                icon("xmark", L("隐藏对局浮窗", "Hide overlays"), .hide, bar)
             }
         }
         .font(.system(size: bar * 0.45)).frame(height: bar)
@@ -222,28 +225,29 @@ struct DeckPanel: View {
         }
         .frame(width: width * 60 / 227, height: bar)
         .overlay(Rectangle().strokeBorder(Color.mist.opacity(0.48), lineWidth: 0.65))
-        .accessibilityElement(children: .ignore).accessibilityLabel("\(label) \(number.map(String.init) ?? "未知")")
+        .accessibilityElement(children: .ignore).accessibilityLabel("\(label) \(number.map(String.init) ?? L("未知", "Unknown"))")
     }
 
     private func recap(_ bar: CGFloat) -> some View {
         HStack(spacing: 0) {
             HStack(spacing: 0) {
-                Text(friendly && !graveyard ? state.message ?? side.title : side.title)
+                let title = friendly ? side.title : L10n.label(side.title)
+                Text(friendly && !graveyard ? state.message ?? title : title)
                     .lineLimit(1).minimumScaleFactor(0.75).padding(.leading, 5)
                 Spacer(minLength: 0)
                 if friendly && side.code != nil {
-                    icon("doc.on.doc", "复制套牌代码", .copy, bar)
+                    icon("doc.on.doc", L("复制套牌代码", "Copy deck code"), .copy, bar)
                 } else if !friendly {
                     if side.code == nil {
-                        icon("doc.on.clipboard", "粘贴对手套牌代码", .paste, bar)
+                        icon("doc.on.clipboard", L("粘贴对手套牌代码", "Paste opponent’s deck code"), .paste, bar)
                     } else {
-                        icon("xmark.circle", "移除推测牌库", .clear, bar)
+                        icon("xmark.circle", L("移除推测牌库", "Clear estimated deck"), .clear, bar)
                     }
                 }
             }.frame(height: bar).help(side.subtitle)
                 .overlay(Rectangle().strokeBorder(Color.mist.opacity(0.48), lineWidth: 0.65))
-            stat("rectangle.on.rectangle.angled", side.hand, "手牌", bar)
-            stat("square.stack.3d.up", side.remaining, "牌库", bar)
+            stat("rectangle.on.rectangle.angled", side.hand, L("手牌", "Hand"), bar)
+            stat("square.stack.3d.up", side.remaining, L("牌库", "Deck"), bar)
         }.font(.system(size: bar * 0.48))
     }
 
@@ -251,15 +255,16 @@ struct DeckPanel: View {
         let bar = plan.bar
         return HStack(spacing: 0) {
             if let reason = odds.unavailable {
-                Text(reason + " · 暂不估算").padding(.leading, 5).foregroundStyle(Color.brass)
+                Text(reason + L(" · 暂不估算", " · No odds")).padding(.leading, 5).foregroundStyle(Color.brass)
                 Spacer(minLength: 0)
             } else {
-                icon("minus", "少抽一张", .draws(plan.draws - 1), bar).disabled(plan.draws == 1)
-                Text("前 \(plan.draws) 抽命中率").monospacedDigit().frame(maxWidth: .infinity)
-                    .help("普通抽牌至少命中一次的概率，合并该牌在各区的副本。无法确定时标注「顺序未知」。")
-                icon("plus", "多抽一张", .draws(plan.draws + 1), bar).disabled(plan.draws == odds.total)
+                icon("minus", L("少抽一张", "One fewer draw"), .draws(plan.draws - 1), bar).disabled(plan.draws == 1)
+                Text(L("前 \(plan.draws) 抽命中率", plan.draws == 1 ? "Next draw odds" : "Odds in \(plan.draws) draws"))
+                    .monospacedDigit().frame(maxWidth: .infinity)
+                    .help(L("普通抽牌至少命中一次的概率，合并该牌在各区的副本。无法确定时标注「顺序未知」。", "Chance of drawing at least one copy in normal draws, counting copies throughout the deck. “Unknown order” indicates uncertain draw order."))
+                icon("plus", L("多抽一张", "One more draw"), .draws(plan.draws + 1), bar).disabled(plan.draws == odds.total)
             }
-            icon("xmark", "关闭抽牌概率", .draws(nil), bar)
+            icon("xmark", L("关闭抽牌概率", "Hide draw odds"), .draws(nil), bar)
         }
         .lineLimit(1).minimumScaleFactor(0.75)
         .font(.system(size: bar * 0.44, weight: .semibold))
@@ -269,7 +274,7 @@ struct DeckPanel: View {
     private func displayRow(_ card: CardRow, zone: Zone, plan: PanelLayout) -> CardRow {
         guard zone.inDeck, let odds = plan.odds, odds.unavailable == nil else { return card }
         var row = card
-        row.origin = odds.label(card.id, draws: plan.draws) ?? "顺序未知"
+        row.origin = odds.label(card.id, draws: plan.draws) ?? L("顺序未知", "Unknown order")
         return row
     }
 
@@ -291,17 +296,17 @@ struct DeckPanel: View {
             if group.id == .choices, let id = side.choicePoolID {
                 Button { action(.pool(id)) } label: { Image(systemName: "square.grid.2x2") }
                     .buttonStyle(.plain).foregroundStyle(Color.jade).frame(width: bar)
-                    .accessibilityLabel("查看本次卡池")
+                    .accessibilityLabel(L("查看本次卡池", "View this card pool"))
             } else if plan.odds == nil, side.code != nil, group.id.inDeck,
                       group.id == plan.groups.first(where: { $0.id.inDeck })?.id {
-                icon("percent", "查看未来 N 抽命中率", .draws(plan.draws), bar)
+                icon("percent", L("查看未来 N 抽命中率", "Show odds over the next N draws"), .draws(plan.draws), bar)
                     .foregroundStyle(Color.jade).font(.system(size: bar * 0.45, weight: .semibold))
             }
         }
     }
 
     private func effect(_ card: CardRow, _ height: CGFloat) -> some View {
-        let color: Color = card.origin == "我方" ? .orange : .jade
+        let color: Color = card.origin == L("我方", "You") ? .orange : .jade
         return HStack(spacing: 5) {
             Image(systemName: card.id == Cthun.card ? "eye.fill" : "sparkles")
                 .foregroundStyle(Color.brass).frame(width: 15)
@@ -316,13 +321,25 @@ struct DeckPanel: View {
     }
 
     private func secret(_ hint: SecretHint, _ height: CGFloat) -> some View {
-        HStack(spacing: 5) {
-            Text((hint.known ? "✓ " : "") + hint.name)
-                .fontWeight(.semibold).foregroundStyle(hint.known ? Color.jade : Color.parchment)
-            Spacer(minLength: 0)
-            Text(hint.trigger).font(.system(size: min(11, height * 0.58)))
+        let name = Text((hint.known ? "✓ " : "") + hint.name)
+            .fontWeight(.semibold).foregroundStyle(hint.known ? Color.jade : Color.parchment)
+        return Group {
+            if L10n.isEnglish {
+                VStack(alignment: .leading, spacing: 0) {
+                    name
+                    Text(hint.trigger)
+                }
+                .font(.system(size: min(11, height * 0.41)))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: 5) {
+                    name
+                    Spacer(minLength: 0)
+                    Text(hint.trigger).font(.system(size: min(11, height * 0.58)))
+                }
+                .font(.system(size: min(13, height * 0.62)))
+            }
         }
-        .font(.system(size: min(13, height * 0.62)))
         .lineLimit(1).minimumScaleFactor(0.68).padding(.horizontal, 6).frame(height: height)
         .background(Color.purple.opacity(0.18)).onHover { hover($0 ? hint.id : nil) }
     }
@@ -365,9 +382,9 @@ struct DeckPanel: View {
             }
             if plan.pages > 1 {
                 HStack {
-                    icon("chevron.left", "上一页", .page((plan.page + plan.pages - 1) % plan.pages), plan.bar)
+                    icon("chevron.left", L("上一页", "Previous page"), .page((plan.page + plan.pages - 1) % plan.pages), plan.bar)
                     Text("\(plan.page + 1) / \(plan.pages)").monospacedDigit()
-                    icon("chevron.right", "下一页", .page((plan.page + 1) % plan.pages), plan.bar)
+                    icon("chevron.right", L("下一页", "Next page"), .page((plan.page + 1) % plan.pages), plan.bar)
                 }.font(.system(size: plan.bar * 0.46)).foregroundStyle(Color.brass)
             }
             ForEach(plan.groups) { group in

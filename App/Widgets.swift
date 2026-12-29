@@ -13,7 +13,7 @@ struct AttackCounter: View {
         .frame(width: diameter, height: diameter)
         .background(Color.ink.opacity(0.92), in: Circle())
         .overlay(Circle().strokeBorder(Color.mist.opacity(0.58), lineWidth: 1))
-        .accessibilityElement(children: .ignore).accessibilityLabel("场攻 \(attack)")
+        .accessibilityElement(children: .ignore).accessibilityLabel(L("场攻 \(attack)", "Board attack \(attack)"))
     }
 }
 
@@ -26,18 +26,18 @@ struct SecretCallout: View {
         VStack(spacing: 0) {
             HStack(spacing: 4) {
                 Image(systemName: "questionmark.circle.fill")
-                Text("奥秘 ×\(notice.count)")
+                Text(L("奥秘 ×\(notice.count)", "Secrets ×\(notice.count)"))
                 Spacer(minLength: 2)
                 if notice.candidates > 0 {
-                    Text("候选 \(notice.candidates)").foregroundStyle(Color.parchment)
+                    Text(L("候选 \(notice.candidates)", "\(notice.candidates) possible")).foregroundStyle(Color.parchment)
                 } else if !notice.hints.isEmpty {
-                    Text("已公开").foregroundStyle(Color.jade)
+                    Text(L("已公开", "Revealed")).foregroundStyle(Color.jade)
                 }
             }
             .font(.system(size: row * 0.61, weight: .bold)).foregroundStyle(Color.brass)
             .padding(.horizontal, 7).frame(height: row + 3).background(Color.purple.opacity(0.34))
             if notice.hints.isEmpty {
-                Text("候选待确认").foregroundStyle(Color.mist)
+                Text(L("候选待确认", "No candidates yet")).foregroundStyle(Color.mist)
             } else {
                 let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: SecretNotice.columns)
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 0) {
@@ -53,7 +53,7 @@ struct SecretCallout: View {
                         }.frame(height: row)
                     }
                     if notice.overflow > 0 {
-                        Text("另 \(notice.overflow) 种").foregroundStyle(Color.mist).frame(height: row)
+                        Text(L("另 \(notice.overflow) 种", "+\(notice.overflow) more")).foregroundStyle(Color.mist).frame(height: row)
                     }
                 }.padding(.horizontal, 6)
             }
@@ -82,7 +82,7 @@ struct MatchTimer: View, Equatable {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 3) {
-                Text(friendly ? "我方" : "对手").fontWeight(.semibold)
+                Text(friendly ? L("我方", "You") : L("对手", "Foe")).fontWeight(.semibold)
                 if let mana = counters.mana {
                     Image(systemName: "diamond.fill").imageScale(.small).foregroundStyle(Color.cyan)
                     Text(String(mana)).foregroundStyle(Color.cyan)
@@ -93,7 +93,7 @@ struct MatchTimer: View, Equatable {
             .foregroundStyle(active ? Color.brass : Color.parchment)
             .frame(height: lineHeight)
             HStack(spacing: 0) {
-                Text(turn.map { "第 \($0) 回合" } ?? "对局总时长")
+                Text(turn.map { L("第 \($0) 回合", "Turn \($0)") } ?? L("对局总时长", "Total time"))
                 Spacer(minLength: 2)
                 if active { Image(systemName: "arrow.down").imageScale(.small) }
                 Text(detailSeconds.map(time) ?? "--:--").fontWeight(.bold)
@@ -102,8 +102,8 @@ struct MatchTimer: View, Equatable {
             .frame(height: lineHeight)
             if counters.corpses != nil || counters.fatigue != nil {
                 HStack {
-                    if let corpses = counters.corpses { Text("尸体 \(corpses)").foregroundStyle(Color.jade) }
-                    if let damage = counters.nextFatigue { Text("下次疲劳 \(damage)").foregroundStyle(Color.orange) }
+                    if let corpses = counters.corpses { Text(L("尸体 \(corpses)", "Corpses \(corpses)")).foregroundStyle(Color.jade) }
+                    if let damage = counters.nextFatigue { Text(L("下次疲劳 \(damage)", "Fatigue \(damage)")).foregroundStyle(Color.orange) }
                 }.frame(height: lineHeight)
             }
         }
@@ -121,7 +121,7 @@ struct FrogCallout: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 2) {
-                Text("第 \(hint.index + 1) 张 · \(hint.name)")
+                Text(L("第 \(hint.index + 1) 张 · \(hint.name)", "#\(hint.index + 1) · \(hint.name)"))
                     .font(.system(size: size.height * 0.24, weight: .bold)).foregroundStyle(Color.brass)
                 Text(hint.reason)
                     .font(.system(size: size.height * 0.22, weight: .semibold)).foregroundStyle(Color.parchment)

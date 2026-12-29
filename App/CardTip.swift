@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension Art {
-    private static let renders = cacheDirectory.appendingPathComponent("zhCN/256x", isDirectory: true)
+    private static let renders = cacheDirectory.appendingPathComponent("\(L10n.cardLocale)/256x", isDirectory: true)
     private static let portraits = cacheDirectory.appendingPathComponent("heroes", isDirectory: true)
     private static let refreshInterval: TimeInterval = 24 * 60 * 60
     private static let cards = FileManager.default.homeDirectoryForCurrentUser
@@ -24,7 +24,7 @@ extension Art {
 
     private static func localFace(_ id: String) -> NSImage? {
         NSImage(contentsOf: renders.appendingPathComponent(id + ".png")) ??
-            (language == "zhCN" ? NSImage(contentsOf: cards.appendingPathComponent(id + ".jpg")) : nil)
+            (language == L10n.cardLocale ? NSImage(contentsOf: cards.appendingPathComponent(id + ".jpg")) : nil)
     }
 
     static func heroPortrait(_ id: String) async -> NSImage? {
@@ -42,7 +42,7 @@ extension Art {
 
     static func refreshFace(_ id: String) async -> NSImage? {
         guard !id.contains("/"),
-              let url = URL(string: "https://art.hearthstonejson.com/v1/render/latest/zhCN/256x/\(id).png") else { return nil }
+              let url = URL(string: "https://art.hearthstonejson.com/v1/render/latest/\(L10n.cardLocale)/256x/\(id).png") else { return nil }
         let file = renders.appendingPathComponent(id + ".png")
         if let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
            Date().timeIntervalSince(date) < refreshInterval { return nil }
@@ -76,10 +76,11 @@ struct CardTip: View {
             }
             if let hand {
                 VStack(spacing: 5) {
-                    Text((hand.turn.map { "第 \($0) 回合" } ?? "来源") + " · " + card.name)
+                    Text((hand.turn.map { L("第 \($0) 回合", "Turn \($0)") } ?? L("来源", "Source")) + " · " + card.name)
                         .foregroundStyle(Color.parchment).lineLimit(1).minimumScaleFactor(0.75)
                     if !examples.isEmpty {
-                        Text("可能的牌（\(hand.candidates.count)）· 右键查看全部").foregroundStyle(Color.jade)
+                        Text(L("可能的牌（\(hand.candidates.count)）· 右键查看全部", "Candidates (\(hand.candidates.count)) · Right-click for all"))
+                            .foregroundStyle(Color.jade)
                         ForEach(examples, id: \.id) { candidate in
                             Strip(card: CardRow(id: candidate.id, name: candidate.name, cost: candidate.cost,
                                                 rarity: candidate.rarity, count: 1, generated: false),
@@ -93,8 +94,8 @@ struct CardTip: View {
             if !derivatives.isEmpty || matches != nil {
                 VStack(alignment: .leading, spacing: 4) {
                     if !derivatives.isEmpty {
-                        Text("衍生牌（\(derivatives.count)）").foregroundStyle(Color.brass)
-                        Text(derivatives.joined(separator: "、")).foregroundStyle(Color.parchment).lineLimit(3)
+                        Text(L("衍生牌（\(derivatives.count)）", "Related cards (\(derivatives.count))")).foregroundStyle(Color.brass)
+                        Text(derivatives.joined(separator: L("、", ", "))).foregroundStyle(Color.parchment).lineLimit(3)
                     }
                     if let matches { Text(matches).foregroundStyle(Color.jade).lineLimit(3) }
                 }
@@ -103,8 +104,8 @@ struct CardTip: View {
             }
             if !related.isEmpty {
                 VStack(spacing: 6) {
-                    Text("本局记录 (\(related.count))").foregroundStyle(Color.brass)
-                    Text(related.joined(separator: "、")).foregroundStyle(Color.parchment).lineLimit(8)
+                    Text(L("本局记录 (\(related.count))", "This game (\(related.count))")).foregroundStyle(Color.brass)
+                    Text(related.joined(separator: L("、", ", "))).foregroundStyle(Color.parchment).lineLimit(8)
                 }
                 .font(.system(size: 12)).padding(10).frame(maxWidth: .infinity)
                 .background(Color.ink.opacity(0.97), in: RoundedRectangle(cornerRadius: 6))
@@ -144,7 +145,7 @@ struct CardTip: View {
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 15)
             }
             HStack(spacing: 8) {
-                Text("\(card.playerClass) · \(card.type)")
+                Text("\(L10n.label(card.playerClass)) · \(L10n.label(card.type))")
                 Spacer()
                 if let attack = card.attack {
                     Label(String(attack), systemImage: "bolt.fill")

@@ -108,7 +108,7 @@ struct CardPools {
         }
         for card in cards.values {
             let id = card.id
-            if card.collectible && card.text.contains("拼装") { assemble.insert(id) }
+            if card.collectible && card.ruleText.contains("拼装") { assemble.insert(id) }
             let base = id.hasPrefix("CORE_") ? String(id.dropFirst("CORE_".count)) : id
             if let label = local[base] {
                 local[id] = label
@@ -137,7 +137,7 @@ struct CardPools {
               let id = hand.choiceSource ?? hand.creator, let source = catalog.card(id: id),
               discoveries[id] != nil, !dynamic.contains(id), !assemble.contains(id),
               !mixedPools.contains(id), id != climbingMap,
-              isRandom(id) || (hand.choiceSource != nil && source.text.contains("发现")),
+              isRandom(id) || (hand.choiceSource != nil && source.ruleText.contains("发现")),
               !usesProfession(id) || Catalog.heroes.contains(context.profession ?? ""),
               let group = groups(for: source, context: context, catalog: catalog).first, !group.cards.isEmpty else { return nil }
         return PoolGroup(title: group.title, cards: group.cards)
@@ -157,7 +157,7 @@ struct CardPools {
             if !cards.isEmpty, let draws {
                 result.odds = PoolOdds(draws: draws, total: cards.count, discovery: false)
             } else if discovery && !cards.isEmpty && !mixedPools.contains(source.id) {
-                let total = Set(cards.map(\.name)).count
+                let total = Set(cards.map(\.ruleName)).count
                 result.odds = PoolOdds(draws: min(total, PoolOdds.discoverOptions), total: total, discovery: true)
             }
             return result
@@ -192,7 +192,7 @@ struct CardPools {
                 case "BE_851": return race(card, "BEAST")
                 case "BE_571": return has(card, "DEATHRATTLE")
                 case "BE_740": return has(card, "TAUNT")
-                case "BE_229": return card.text.contains("你的回合结束时") || card.text.contains("每个回合结束时")
+                case "BE_229": return card.ruleText.contains("你的回合结束时") || card.ruleText.contains("每个回合结束时")
                 default: return true
                 }
             }
@@ -221,9 +221,9 @@ struct CardPools {
                 switch label {
                 case "牌库随从": return card.type == "随从"
                 case "牌库法术": return card.type == "法术"
-                case "牌库其他法术", "我方使用过的其他法术": return card.type == "法术" && card.name != source.name
+                case "牌库其他法术", "我方使用过的其他法术": return card.type == "法术" && card.ruleName != source.ruleName
                 case "牌库随从或法术": return card.type == "随从" || card.type == "法术"
-                case "牌库其他牌": return card.name != source.name
+                case "牌库其他牌": return card.ruleName != source.ruleName
                 case "牌库职业牌": return card.playerClass != "中立"
                 case "牌库野兽", "已死亡野兽": return race(card, "BEAST")
                 case "牌库机械": return race(card, "MECHANICAL")
@@ -251,7 +251,7 @@ struct CardPools {
             default: return true
             }
         }
-        let discovery = source.text.contains("发现") && (hero != nil || rule.scope == "any")
+        let discovery = source.ruleText.contains("发现") && (hero != nil || rule.scope == "any")
         return [group(rule.title, results, draws: rule.draws, discovery: discovery)]
     }
 }

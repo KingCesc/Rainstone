@@ -6,12 +6,21 @@ private func replayTime(_ seconds: Int) -> String {
     String(format: "%02d:%02d", seconds / 60, seconds % 60)
 }
 
+extension ReplaySummary {
+    var resultTitle: String { L10n.label(result ?? "未知") }
+}
+
 private extension ReplaySummary {
     var mode: String {
         let formatName = ["FT_WILD": "狂野", "FT_STANDARD": "标准", "FT_TWIST": "幻变"]
-        let gameName = ["GT_RANKED": "排位", "GT_FRIENDLY": "好友", "GT_CASUAL": "休闲"]
-        return (format.flatMap { formatName[$0] } ?? "") + (gameType.flatMap { gameName[$0] } ?? "对战")
+        let gameName = ["GT_RANKED": L("排位", "Ranked"), "GT_FRIENDLY": L("好友", "Friendly"), "GT_CASUAL": L("休闲", "Casual")]
+        let rules = format.flatMap { formatName[$0] }.map(L10n.label)
+        let game = gameType.flatMap { gameName[$0] } ?? L("对战", "Game")
+        return [rules, game].compactMap { $0 }.joined(separator: L("", " "))
     }
+
+    var order: String? { friendlyFirst.map { $0 ? L("先手", "First") : L("后手", "Second") } }
+    var turnCount: String { L("\(turns) 回合", turns == 1 ? "1 turn" : "\(turns) turns") }
 
     var colors: (text: Color, row: Color) {
         let resultTint = 0.16
@@ -40,65 +49,65 @@ private struct HistoryConditions: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("筛选对局").font(.headline)
+                Text(L("筛选对局", "Filter Games")).font(.headline)
                 Spacer()
-                Button("清空筛选", action: reset).buttonStyle(.plain).foregroundStyle(Color.brass)
+                Button(L("清空筛选", "Clear Filters"), action: reset).buttonStyle(.plain).foregroundStyle(Color.brass)
             }
             HStack {
-                Button("全部日期") {
+                Button(L("全部日期", "All Dates")) {
                     var updated = filter
                     updated.start = nil
                     updated.end = nil
                     filter = updated
                 }
-                Button("今天") { dateRange(1) }
-                Button("近 7 天") { dateRange(7) }
-                Button("近 30 天") { dateRange(30) }
+                Button(L("今天", "Today")) { dateRange(1) }
+                Button(L("近 7 天", "Last 7 Days")) { dateRange(7) }
+                Button(L("近 30 天", "Last 30 Days")) { dateRange(30) }
             }
             if let start = filter.start, let end = filter.end {
                 HStack {
-                    DatePicker("开始日期", selection: Binding(get: { start }, set: { filter.start = $0 }),
+                    DatePicker(L("开始日期", "Start Date"), selection: Binding(get: { start }, set: { filter.start = $0 }),
                                in: ...end, displayedComponents: .date)
-                    Text("至")
-                    DatePicker("结束日期", selection: Binding(get: { end }, set: { filter.end = $0 }),
+                    Text(L("至", "to"))
+                    DatePicker(L("结束日期", "End Date"), selection: Binding(get: { end }, set: { filter.end = $0 }),
                                in: start..., displayedComponents: .date)
                 }.labelsHidden()
             }
             Divider()
             Form {
-                Picker("赛制", selection: $filter.format) {
-                    Text("全部赛制").tag("")
-                    Text("标准").tag("FT_STANDARD")
-                    Text("狂野").tag("FT_WILD")
-                    Text("幻变").tag("FT_TWIST")
+                Picker(L("赛制", "Format"), selection: $filter.format) {
+                    Text(L("全部赛制", "All Formats")).tag("")
+                    Text(L10n.label("标准")).tag("FT_STANDARD")
+                    Text(L10n.label("狂野")).tag("FT_WILD")
+                    Text(L10n.label("幻变")).tag("FT_TWIST")
                 }
-                Picker("战果", selection: $filter.result) {
-                    Text("全部战果").tag("")
-                    ForEach(["胜利", "失败", "平局"], id: \.self) { Text($0).tag($0) }
+                Picker(L("战果", "Result"), selection: $filter.result) {
+                    Text(L("全部战果", "All Results")).tag("")
+                    ForEach(["胜利", "失败", "平局"], id: \.self) { Text(L10n.label($0)).tag($0) }
                 }
-                Picker("我方套牌", selection: $filter.deckName) {
-                    Text("全部套牌").tag("")
+                Picker(L("我方套牌", "Your Deck"), selection: $filter.deckName) {
+                    Text(L("全部套牌", "All Decks")).tag("")
                     ForEach(decks, id: \.self) { Text($0).tag($0) }
                 }
-                Picker("对手职业", selection: $filter.profession) {
-                    Text("全部职业").tag("")
-                    ForEach(Catalog.heroes, id: \.self) { Text($0).tag($0) }
+                Picker(L("对手职业", "Opponent Class"), selection: $filter.profession) {
+                    Text(L("全部职业", "All Classes")).tag("")
+                    ForEach(Catalog.heroes, id: \.self) { Text(L10n.label($0)).tag($0) }
                 }
-                Picker("我方顺序", selection: $filter.friendlyFirst) {
-                    Text("不限").tag(Bool?.none)
-                    Text("先手").tag(true as Bool?)
-                    Text("后手").tag(false as Bool?)
+                Picker(L("我方顺序", "Play Order"), selection: $filter.friendlyFirst) {
+                    Text(L("不限", "Any")).tag(Bool?.none)
+                    Text(L("先手", "First")).tag(true as Bool?)
+                    Text(L("后手", "Second")).tag(false as Bool?)
                 }
             }
             HStack {
-                Text("对手名与先后手仅匹配有记录的对局").font(.caption).foregroundStyle(Color.mist)
+                Text(L("对手名与先后手仅匹配有记录的对局", "Opponent and play order filters skip games with missing data.")).font(.caption).foregroundStyle(Color.mist)
                 Spacer()
-                Button("完成", action: close).keyboardShortcut(.defaultAction)
+                Button(L("完成", "Done"), action: close).keyboardShortcut(.defaultAction)
             }
         }
-        .padding(16).frame(width: 338)
+        .padding(16).frame(minWidth: 338)
         .foregroundStyle(Color.parchment).background(Color.ink)
-        .environment(\.locale, Locale(identifier: "zh_CN"))
+        .environment(\.locale, L10n.locale)
     }
 }
 
@@ -112,29 +121,28 @@ struct HistoryView: View {
     }
 
     private func profession(_ hero: String?) -> String {
-        hero.flatMap { catalog.card(id: $0)?.playerClass } ?? "未知职业"
+        L10n.label(hero.flatMap { catalog.card(id: $0)?.playerClass } ?? "未知职业")
     }
 
     private func item(_ match: ReplaySummary) -> some View {
         let deck = match.deckName ?? profession(match.friendlyHero)
-        let opponent = match.opponentName ?? "未知对手"
-        let order = match.friendlyFirst.map { $0 ? "先手" : "后手" }
+        let opponent = match.opponentName ?? L("未知对手", "Unknown opponent")
         return HStack(spacing: 18) {
-            Text(match.result ?? "未知").fontWeight(.bold).foregroundStyle(match.colors.text)
+            Text(match.resultTitle).fontWeight(.bold).foregroundStyle(match.colors.text)
                 .padding(.horizontal, 10).padding(.vertical, 5).background(match.colors.text.opacity(0.12), in: Capsule())
             VStack(alignment: .leading, spacing: 5) {
                 Text(deck).fontWeight(.semibold).help(deck)
-                Text([match.mode, order].compactMap { $0 }.joined(separator: "  ·  "))
+                Text([match.mode, match.order].compactMap { $0 }.joined(separator: "  ·  "))
                     .font(.caption).foregroundStyle(Color.mist)
             }.frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "arrow.left.arrow.right").foregroundStyle(Color.mist)
             VStack(alignment: .leading, spacing: 5) {
                 Text(opponent).fontWeight(.medium).help(opponent)
-                Text("对阵\(profession(match.opponentHero))").font(.caption).foregroundStyle(Color.mist)
+                Text(L("对阵\(profession(match.opponentHero))", "vs. \(profession(match.opponentHero))")).font(.caption).foregroundStyle(Color.mist)
             }.frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: 5) {
                 Label(replayTime(match.duration), systemImage: "timer")
-                Text("\(match.turns) 回合").font(.caption).foregroundStyle(Color.mist)
+                Text(match.turnCount).font(.caption).foregroundStyle(Color.mist)
             }.monospacedDigit()
             VStack(alignment: .trailing, spacing: 5) {
                 Text(match.started, format: .dateTime.hour().minute())
@@ -142,8 +150,8 @@ struct HistoryView: View {
                     .font(.caption).foregroundStyle(Color.mist)
             }.monospacedDigit()
             Button { model.select(match.id) } label: {
-                Label("回放", systemImage: "play.fill")
-            }.buttonStyle(.bordered).tint(Color.brass).accessibilityLabel("回放\(deck)对阵\(opponent)")
+                Label(L("回放", "Replay"), systemImage: "play.fill")
+            }.buttonStyle(.bordered).tint(Color.brass).accessibilityLabel(L("回放\(deck)对阵\(opponent)", "Replay \(deck) vs. \(opponent)"))
         }
         .lineLimit(1).padding(.horizontal, 16).padding(.vertical, 11)
         .background(match.colors.row, in: RoundedRectangle(cornerRadius: 8))
@@ -154,13 +162,13 @@ struct HistoryView: View {
         let losses = model.matches.filter { $0.result == "失败" }.count
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 14) {
-                Label("对战历史", systemImage: "clock.arrow.circlepath").font(.title2.bold())
-                Text("共 \(model.matches.count) 局").foregroundStyle(Color.mist)
-                Text("\(wins) 胜").foregroundStyle(Color.jade)
-                Text("\(losses) 负").foregroundStyle(Color.mist)
+                Label(L("对战历史", "Match History"), systemImage: "clock.arrow.circlepath").font(.title2.bold())
+                Text(L("共 \(model.matches.count) 局", model.matches.count == 1 ? "1 game" : "\(model.matches.count) games")).foregroundStyle(Color.mist)
+                Text(L("\(wins) 胜", "\(wins) W")).foregroundStyle(Color.jade)
+                Text(L("\(losses) 负", "\(losses) L")).foregroundStyle(Color.mist)
                 Spacer()
                 if model.hasUnassigned {
-                    Button(model.showingUnassigned ? "返回当前账号" : "查看未归属的旧对局") {
+                    Button(model.showingUnassigned ? L("返回当前账号", "Back to Current Account") : L("查看未归属的旧对局", "Show Unassigned Games")) {
                         filtering = false
                         model.toggleUnassigned()
                     }.buttonStyle(.plain).foregroundStyle(Color.brass)
@@ -169,22 +177,22 @@ struct HistoryView: View {
                     ProgressView().controlSize(.small)
                 } else {
                     Button(action: model.refresh) { Image(systemName: "arrow.clockwise") }
-                        .buttonStyle(.plain).help("重新读取日志").accessibilityLabel("刷新历史")
+                        .buttonStyle(.plain).help(L("重新读取日志", "Reload logs")).accessibilityLabel(L("刷新历史", "Refresh history"))
                 }
             }
             HStack(spacing: 12) {
-                TextField("搜索对手昵称", text: filter.opponent).textFieldStyle(.roundedBorder)
+                TextField(L("搜索对手昵称", "Search by opponent"), text: filter.opponent).textFieldStyle(.roundedBorder)
                     .frame(maxWidth: 260)
                 Button { filtering.toggle() } label: {
-                    Label("筛选", systemImage: model.filter.hasConditions ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                    Label(L("筛选", "Filters"), systemImage: model.filter.hasConditions ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                         .foregroundStyle(model.filter.hasConditions ? Color.jade : Color.mist)
-                }.buttonStyle(.plain).help("按日期、赛制、胜负、套牌、职业和先后手筛选").accessibilityLabel("筛选对局")
+                }.buttonStyle(.plain).help(L("按日期、赛制、胜负、套牌、职业和先后手筛选", "Filter by date, format, result, deck, class or play order")).accessibilityLabel(L("筛选对局", "Filter Games"))
                 .popover(isPresented: $filtering) {
                     HistoryConditions(filter: filter, decks: Set(model.scope.compactMap(\.deckName)).filter { !$0.isEmpty }.sorted(),
                                       reset: { model.apply(ReplayFilter()) }, close: { filtering = false })
                 }
                 if model.filter != ReplayFilter() {
-                    Button("清空筛选") { model.apply(ReplayFilter()) }.buttonStyle(.plain).foregroundStyle(Color.brass)
+                    Button(L("清空筛选", "Clear Filters")) { model.apply(ReplayFilter()) }.buttonStyle(.plain).foregroundStyle(Color.brass)
                 }
             }
             if let message = model.error {
@@ -194,12 +202,12 @@ struct HistoryView: View {
                 VStack(spacing: 12) {
                     Image(systemName: "clock.arrow.circlepath").font(.system(size: 38)).foregroundStyle(Color.brass)
                     if model.loading {
-                        Text("正在整理对战日志…")
+                        Text(L("正在整理对战日志…", "Reading game logs…"))
                     } else if model.filter != ReplayFilter() {
-                        Text("没有符合筛选条件的对局")
+                        Text(L("没有符合筛选条件的对局", "No games match these filters"))
                     } else {
-                        Text("暂无已结束的传统对战")
-                        Text("对局结束后自动保存到这台 Mac").font(.callout).foregroundStyle(Color.mist)
+                        Text(L("暂无已结束的传统对战", "No completed Constructed games yet"))
+                        Text(L("对局结束后自动保存到这台 Mac", "Completed games are saved automatically on this Mac.")).font(.callout).foregroundStyle(Color.mist)
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -227,7 +235,7 @@ struct HistoryView: View {
                                    startPoint: .topLeading, endPoint: .bottomTrailing))
         .foregroundStyle(Color.parchment)
         .environment(\.colorScheme, .dark)
-        .environment(\.locale, Locale(identifier: "zh_CN"))
+        .environment(\.locale, L10n.locale)
     }
 }
 
@@ -239,52 +247,51 @@ private struct ReplayPlayer: View {
     private var frame: ReplayFrame { replay.frames[model.index] }
 
     private func name(_ id: String?) -> String {
-        id.flatMap { catalog.card(id: $0)?.name } ?? id ?? "未知卡牌"
+        id.flatMap { catalog.card(id: $0)?.name } ?? id ?? L("未知卡牌", "Unknown card")
     }
 
     private func description(_ index: Int) -> String {
         let entry = replay.frames[index]
         let action = entry.action
-        let who = action.friendly.map { $0 ? "我方" : "对手" } ?? ""
+        let who = action.friendly.map { $0 ? L("我方", "You") : L("对手", "Opponent") } ?? ""
         let card = name(action.card)
         switch action.kind {
-        case .opening: return "起手换牌"
-        case .turn: return "第 \(entry.turn) 回合 · \(who)"
+        case .opening: return L("起手换牌", "Mulligan")
+        case .turn: return L("第 \(entry.turn) 回合 · \(who)", "Turn \(entry.turn) · \(who)")
         case .play:
             if action.card == nil, index > 0 {
                 let previous = replay.frames[index - 1]
                 let secret = action.friendly == true ? entry.friendly.secrets > previous.friendly.secrets
                                                      : entry.opponent.secrets > previous.opponent.secrets
-                if secret { return "挂上奥秘" }
+                if secret { return L("挂上奥秘", "Play a Secret") }
             }
-            return "打出 " + card + (action.target.map { " → " + name($0) } ?? "")
+            return L("打出 ", "Play ") + card + (action.target.map { " → " + name($0) } ?? "")
         case .attack: return card + " → " + name(action.target)
         case .power:
-            let power = action.powerName ?? action.card.flatMap { catalog.card(id: $0)?.name } ?? "英雄技能"
-            return "使用 " + power + (action.target.map { " → " + name($0) } ?? "")
-        case .choice: return action.card == nil ? "选择卡牌" : "选择 · " + card
-        case .discover: return "发现 " + card
-        case .update: return "场面结算"
-        case .end: return "对局结束 · " + (replay.summary.result ?? "结果未知")
+            let power = action.card.flatMap { catalog.card(id: $0)?.name } ?? action.powerName ?? L("英雄技能", "Hero Power")
+            return L("使用 ", "Use ") + power + (action.target.map { " → " + name($0) } ?? "")
+        case .choice: return action.card == nil ? L("选择卡牌", "Choose a card") : L("选择 · ", "Choose · ") + card
+        case .discover: return L("发现 ", "Discover ") + card
+        case .update: return L("场面结算", "Board update")
+        case .end: return L("对局结束 · ", "Game over · ") + (replay.summary.result.map(L10n.label) ?? L("结果未知", "Unknown result"))
         }
     }
 
     private var title: some View {
         let match = replay.summary
-        let mine = match.friendlyHero.flatMap { catalog.card(id: $0)?.playerClass } ?? "我方"
-        let profession = match.opponentHero.flatMap { catalog.card(id: $0)?.playerClass } ?? "对手"
-        let other = match.opponentName.map { "\($0)（\(profession)）" } ?? profession
+        let mine = match.friendlyHero.flatMap { catalog.card(id: $0)?.playerClass }.map(L10n.label) ?? L("我方", "You")
+        let profession = match.opponentHero.flatMap { catalog.card(id: $0)?.playerClass }.map(L10n.label) ?? L("对手", "Opponent")
+        let other = match.opponentName.map { L("\($0)（\(profession)）", "\($0) (\(profession))") } ?? profession
         let code = match.deck?.code
         return HStack(spacing: 11) {
             Button(action: model.closeReplay) {
-                Label("返回列表", systemImage: "chevron.left")
+                Label(L("返回列表", "Back to List"), systemImage: "chevron.left")
             }.keyboardShortcut(.cancelAction)
-            Text(match.result ?? "未知").fontWeight(.bold).foregroundStyle(match.colors.text)
+            Text(match.resultTitle).fontWeight(.bold).foregroundStyle(match.colors.text)
                 .padding(.horizontal, 10).padding(.vertical, 5).background(match.colors.text.opacity(0.12), in: Capsule())
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(match.deckName ?? mine)  对阵  \(other)").font(.title3.bold()).lineLimit(1)
-                let order = match.friendlyFirst.map { $0 ? "先手" : "后手" }
-                Text([match.mode, order, "\(match.turns) 回合", replayTime(match.duration)].compactMap { $0 }.joined(separator: "  ·  "))
+                Text(L("\(match.deckName ?? mine)  对阵  \(other)", "\(match.deckName ?? mine)  vs.  \(other)")).font(.title3.bold()).lineLimit(1)
+                Text([match.mode, match.order, match.turnCount, replayTime(match.duration)].compactMap { $0 }.joined(separator: "  ·  "))
                     .font(.caption).foregroundStyle(Color.mist).monospacedDigit().lineLimit(1)
             }
             Spacer(minLength: 0)
@@ -293,9 +300,9 @@ private struct ReplayPlayer: View {
                 NSPasteboard.general.clearContents()
                 copied = NSPasteboard.general.setString(code, forType: .string)
             } label: {
-                Label(copied ? "已复制" : "复制套牌", systemImage: copied ? "checkmark" : "doc.on.doc")
+                Label(copied ? L("已复制", "Copied") : L("复制套牌", "Copy Deck"), systemImage: copied ? "checkmark" : "doc.on.doc")
             }
-            .disabled(code == nil).help(code == nil ? "本局没有记录有效的套牌代码" : "复制本局我方套牌代码")
+            .disabled(code == nil).help(code == nil ? L("本局没有记录有效的套牌代码", "No valid deck code was recorded for this game.") : L("复制本局我方套牌代码", "Copy your deck code for this game"))
             .task(id: copied) {
                 guard copied else { return }
                 try? await Task.sleep(for: .seconds(2))
@@ -307,7 +314,7 @@ private struct ReplayPlayer: View {
     private var timeline: some View {
         VStack(spacing: 9) {
             HStack {
-                Text("操作记录").font(.headline)
+                Text(L("操作记录", "Action Log")).font(.headline)
                 Spacer()
                 Text("\(model.index + 1) / \(replay.frames.count)").font(.caption).foregroundStyle(Color.mist)
             }.padding(.horizontal, 6)
@@ -354,35 +361,35 @@ private struct ReplayPlayer: View {
                 Text(replayTime(frame.elapsed))
                 Slider(value: Binding(get: { Double(model.index) }, set: { model.seek(Int($0)) }),
                        in: 0...Double(max(1, last)), step: 1)
-                    .tint(Color.jade).disabled(last == 0).accessibilityLabel("回放进度")
+                    .tint(Color.jade).disabled(last == 0).accessibilityLabel(L("回放进度", "Replay position"))
                 Text(replayTime(replay.summary.duration))
             }.font(.caption.monospacedDigit()).foregroundStyle(Color.mist)
             HStack(spacing: 9) {
                 Menu {
-                    Button("开局") { model.seek(0) }
+                    Button(L("开局", "Opening")) { model.seek(0) }
                     ForEach(replay.turnIndices, id: \.self) { index in
                         Button(description(index)) { model.seek(index) }
                     }
-                    Button("结算") { model.seek(last) }
+                    Button(L("结算", "End")) { model.seek(last) }
                 } label: {
-                    let player = frame.friendlyActive.map { $0 ? "我方" : "对手" }
-                    Text(player.map { "第 \(frame.turn) 回合 · \($0)" } ?? (model.index == last ? "结算" : "开局"))
-                }.menuStyle(.borderlessButton).frame(width: 128)
+                    let player = frame.friendlyActive.map { $0 ? L("我方", "You") : L("对手", "Opponent") }
+                    Text(player.map { L("第 \(frame.turn) 回合 · \($0)", "Turn \(frame.turn) · \($0)") } ?? (model.index == last ? L("结算", "End") : L("开局", "Opening")))
+                }.menuStyle(.borderlessButton).frame(minWidth: 128).fixedSize()
                 Spacer(minLength: 0)
-                control("backward.end.fill", "上一回合", disabled: model.index == 0) { model.skipTurn(forward: false) }
-                control("backward.frame.fill", "上一步", disabled: model.index == 0) { model.seek(model.index - 1) }
+                control("backward.end.fill", L("上一回合", "Previous turn"), disabled: model.index == 0) { model.skipTurn(forward: false) }
+                control("backward.frame.fill", L("上一步", "Previous action"), disabled: model.index == 0) { model.seek(model.index - 1) }
                     .keyboardShortcut(.leftArrow, modifiers: [])
                 Button(action: model.toggle) {
                     Image(systemName: playing ? "pause.fill" : (model.index == last ? "arrow.counterclockwise" : "play.fill"))
                         .foregroundStyle(Color.ink).frame(width: 38, height: 38).background(Color.brass, in: Circle())
                 }.buttonStyle(.plain).keyboardShortcut(.space, modifiers: []).disabled(last == 0)
-                    .accessibilityLabel(playing ? "暂停" : "播放").help("播放或暂停（空格）")
-                control("forward.frame.fill", "下一步", disabled: model.index == last) { model.seek(model.index + 1) }
+                    .accessibilityLabel(playing ? L("暂停", "Pause") : L("播放", "Play")).help(L("播放或暂停（空格）", "Play or pause (Space)"))
+                control("forward.frame.fill", L("下一步", "Next action"), disabled: model.index == last) { model.seek(model.index + 1) }
                     .keyboardShortcut(.rightArrow, modifiers: [])
-                control("forward.end.fill", "下一回合", disabled: model.index == last) { model.skipTurn(forward: true) }
+                control("forward.end.fill", L("下一回合", "Next turn"), disabled: model.index == last) { model.skipTurn(forward: true) }
                 Spacer(minLength: 0)
                 Button("\(model.speed)×", action: model.changeSpeed).buttonStyle(.bordered)
-                    .help("切换播放速度").frame(width: 128, alignment: .trailing)
+                    .help(L("切换播放速度", "Change playback speed")).frame(width: 128, alignment: .trailing)
             }
         }
     }
@@ -399,11 +406,11 @@ private struct ReplayPlayer: View {
             }
             HStack(spacing: 8) {
                 if frame.action.kind != .turn, let friendly = frame.action.friendly {
-                    Text(friendly ? "我方" : "对手").foregroundStyle(friendly ? Color.jade : Color.brass)
+                    Text(friendly ? L("我方", "You") : L("对手", "Opponent")).foregroundStyle(friendly ? Color.jade : Color.brass)
                 }
                 Text(description(model.index)).fontWeight(.medium).lineLimit(1)
                 Spacer()
-                Text("第 \(model.index + 1) / \(replay.frames.count) 步").foregroundStyle(Color.mist).font(.caption)
+                Text(L("第 \(model.index + 1) / \(replay.frames.count) 步", "Step \(model.index + 1) of \(replay.frames.count)")).foregroundStyle(Color.mist).font(.caption)
             }
             controls
         }.padding(16)

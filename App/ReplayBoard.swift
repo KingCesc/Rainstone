@@ -40,7 +40,7 @@ struct ReplayBoard: View {
                     Color.ink.opacity(0.78)
                     VStack(spacing: 14) {
                         let source = frame.action.card.flatMap { catalog.card(id: $0) }
-                        Text(source?.choiceTitle(discovery: false) ?? "我方候选").font(.headline).foregroundStyle(Color.brass)
+                        Text(source?.choiceTitle(discovery: false) ?? L("我方候选", "Your choices")).font(.headline).foregroundStyle(Color.brass)
                         HStack(spacing: 8) {
                             ForEach(frame.choices.indices, id: \.self) { index in
                                 let option = frame.choices[index]
@@ -56,7 +56,7 @@ struct ReplayBoard: View {
                                         Text(card.text).font(.system(size: 13)).multilineTextAlignment(.center)
                                             .lineLimit(5).minimumScaleFactor(0.8).padding(.horizontal, 8)
                                         Spacer(minLength: 0)
-                                        Text([card.playerClass, card.type].joined(separator: " · ")).foregroundStyle(Color.brass)
+                                        Text([card.playerClass, card.type].map(L10n.label).joined(separator: " · ")).foregroundStyle(Color.brass)
                                             .font(.caption)
                                     }
                                 }
@@ -118,7 +118,7 @@ struct ReplayBoard: View {
             Image(systemName: icon).foregroundStyle(color).imageScale(.small)
             Text(value.map(String.init) ?? "–").foregroundStyle(.white)
         }
-        .accessibilityElement(children: .ignore).accessibilityLabel("\(name) \(value.map(String.init) ?? "未知")")
+        .accessibilityElement(children: .ignore).accessibilityLabel("\(name) \(value.map(String.init) ?? L("未知", "Unknown"))")
         .help(name)
     }
 
@@ -136,16 +136,16 @@ struct ReplayBoard: View {
         let hero = side.hero.flatMap { catalog.card(id: $0) }
         return HStack(spacing: 9) {
             HStack(spacing: 8) {
-                Text(friendly ? "我方" : "对手").foregroundStyle(active ? Color.ink : Color.mist)
+                Text(friendly ? L("我方", "You") : L("对手", "Opponent")).foregroundStyle(active ? Color.ink : Color.mist)
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(active ? Color.brass : Color.mist.opacity(0.13), in: Capsule())
-                Text(hero?.playerClass ?? "未知").foregroundStyle(accent)
+                Text(L10n.label(hero?.playerClass ?? "未知")).foregroundStyle(accent)
                 Spacer(minLength: 0)
                 if let weapon = side.weapon {
                     HStack(spacing: 4) {
                         art(weapon.card, fallback: "hammer.fill").frame(width: diameter * 0.7, height: diameter * 0.7)
                             .clipShape(Circle())
-                        Text(weapon.card.flatMap { catalog.card(id: $0)?.name } ?? "武器").lineLimit(1)
+                        Text(weapon.card.flatMap { catalog.card(id: $0)?.name } ?? L("武器", "Weapon")).lineLimit(1)
                         Text("\(weapon.attack.map(String.init) ?? "–")/\(weapon.health.map(String.init) ?? "–")")
                             .foregroundStyle(Color.brass).fixedSize()
                     }
@@ -160,19 +160,19 @@ struct ReplayBoard: View {
                 .shadow(color: active ? Color.brass.opacity(0.45) : .clear, radius: 6)
                 .onHover { hover(side.hero, $0) }
             HStack(spacing: 10) {
-                stat("heart.fill", side.health, .red, "生命值")
-                if side.armor > 0 { stat("shield.fill", side.armor, .mist, "护甲") }
-                if side.secrets > 0 { stat("questionmark.circle.fill", side.secrets, .purple, "奥秘") }
+                stat("heart.fill", side.health, .red, L("生命值", "Health"))
+                if side.armor > 0 { stat("shield.fill", side.armor, .mist, L("护甲", "Armor")) }
+                if side.secrets > 0 { stat("questionmark.circle.fill", side.secrets, .purple, L("奥秘", "Secrets")) }
                 Spacer(minLength: 0)
                 if let mana = side.mana, let available = side.availableMana {
                     HStack(spacing: 3) {
                         Image(systemName: "diamond.fill").imageScale(.small).foregroundStyle(Color.cyan)
                         Text("\(available)/\(mana)").foregroundStyle(.white)
-                    }.help("可用法力 / 法力上限")
+                    }.help(L("可用法力 / 法力上限", "Available mana / maximum mana"))
                 } else {
-                    stat("diamond.fill", side.mana, .cyan, "法力上限")
+                    stat("diamond.fill", side.mana, .cyan, L("法力上限", "Maximum mana"))
                 }
-                stat("square.stack.3d.up.fill", side.deck, .brass, "牌库")
+                stat("square.stack.3d.up.fill", side.deck, .brass, L("牌库", "Deck"))
             }.frame(maxWidth: .infinity)
         }
         .font(.system(size: min(15, height * 0.22), weight: .bold, design: .rounded))
@@ -255,7 +255,7 @@ struct ReplayBoard: View {
                         .overlay(alignment: .top) {
                             if unit.taunt {
                                 Image(systemName: "shield.fill").foregroundStyle(Color.jade).shadow(radius: 2)
-                                    .offset(y: -4).help("嘲讽")
+                                    .offset(y: -4).help(L("嘲讽", "Taunt"))
                             }
                         }
                         .overlay(alignment: .bottom) {
@@ -265,7 +265,7 @@ struct ReplayBoard: View {
                                 badge(unit.health, .red)
                             }
                         }
-                    Text(card?.name ?? unit.card ?? "未知").font(.system(size: min(13, height * 0.13), weight: .medium))
+                    Text(card?.name ?? unit.card ?? L("未知", "Unknown")).font(.system(size: min(13, height * 0.13), weight: .medium))
                         .lineLimit(1).minimumScaleFactor(0.68).foregroundStyle(Color.parchment)
                 }
                 .frame(width: cardWidth).contentShape(Rectangle())

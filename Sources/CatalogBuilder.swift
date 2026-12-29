@@ -21,6 +21,10 @@ final class CardDefinitions: NSObject, XMLParserDelegate {
     private let tags: Set<String> = ["DONT_PICK_FROM_SUBSETS", "CRAFTABLE_OUTPUT_POWER", "PROTOSS", "ZERG",
                                      "TERRAN", "REWIND", "PALADIN_AURA", "OLD_GOD"]
     private var current: String?
+    private var tag: String?
+    private var english: String?
+    private(set) var names = [String: String]()
+    private(set) var texts = [String: String]()
     private(set) var build: Int?
     private(set) var identifiers = [String: Int]()
     private(set) var tagged = [String: Set<String>]()
@@ -43,7 +47,10 @@ final class CardDefinitions: NSObject, XMLParserDelegate {
             current = attributes["CardID"]
             if let current { identifiers[current] = attributes["ID"].flatMap(Int.init) }
         }
-        guard elementName == "Tag", let current, let tag = attributes["name"] else { return }
+        if elementName == "enUS", tag == "CARDNAME" || tag == "CARDTEXT" { english = "" }
+        guard elementName == "Tag", let current else { return }
+        tag = attributes["name"]
+        guard let tag else { return }
         if tag == "COLLECTION_RELATED_CARD_DATABASE_ID", let dbf = attributes["value"].flatMap(Int.init) {
             children[current, default: []].insert(dbf)
         } else if tag == "HERO_POWER", !current.hasPrefix("HERO_") {
@@ -51,6 +58,18 @@ final class CardDefinitions: NSObject, XMLParserDelegate {
         } else if attributes["value"] == "1", tags.contains(tag) {
             tagged[tag, default: []].insert(current)
         }
+    }
+
+    func parser(_ parser: XMLParser, foundCharacters string: String) {
+        english?.append(string)
+    }
+
+    func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
+        if elementName == "Tag" { tag = nil }
+        guard elementName == "enUS", let current, let english else { return }
+        if tag == "CARDNAME" { names[current] = english }
+        if tag == "CARDTEXT" { texts[current] = english }
+        self.english = nil
     }
 }
 
@@ -163,21 +182,40 @@ struct CatalogBuilder {
         ("。。", "。")
     ].map { (try! NSRegularExpression(pattern: $0.0), $0.1) }
 
-    private func row(_ card: SourceCard) -> String {
-        let name = card.name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        let text = Self.replacements.reduce(card.text ?? "") { value, replacement in
+    private static let englishReplacements = [
+        (#"(?:(?<=[.!])\s*@|@(?=\[x\]|<b>|\s*<i>\()|~GAMEPLAY)[\s\S]*"#, ""),
+        (#"</?[biI]>|\[x\]|[$#]|(?<!\\)&"#, ""),
+        (#"\\&"#, "&"),
+        (#"(?<=\))@[A-Z][\s\S]*"#, ""),
+        (#"\|4\([^,]+,\s*([^)]+)\)"#, "$1"),
+        (#"(?:\{\d+\}|@)+"#, "X"),
+        (#"[_\s]+"#, " ")
+    ].map { (try! NSRegularExpression(pattern: $0.0), $0.1) }
+
+    private func clean(_ text: String?, using replacements: [(NSRegularExpression, String)]) -> String {
+        replacements.reduce(text ?? "") { value, replacement in
             replacement.0.stringByReplacingMatches(in: value, range: NSRange(value.startIndex..., in: value),
                                                     withTemplate: replacement.1)
         }
+    }
+
+    private func row(_ card: SourceCard) -> String {
+        let name = card.name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let text = clean(card.text, using: Self.replacements)
         let race = (card.races ?? []).compactMap { Self.races[$0] }.joined(separator: "、")
         let subtype = race.isEmpty ? Self.schools[card.spellSchool ?? ""] ?? "" : race
         let type = Self.types[card.type ?? ""] ?? ""
         let attack = card.attack.map { String($0) } ?? ""
         let health = (card.health ?? card.durability).map { String($0) } ?? ""
         let series = Self.series[card.set] ?? card.set
-        let fields: [String] = [String(card.dbfId), card.id, name, String(card.cost ?? 0), card.profession,
+        var fields: [String] = [String(card.dbfId), card.id, name, String(card.cost ?? 0), card.profession,
                                 card.rarity ?? "NONE", text, type, attack, health, card.collectible == true ? "1" : "0",
                                 series, subtype, card.standard ? "1" : "0"]
+        if complete {
+            let englishName = definitions.names[card.id] ?? name
+            fields.append(englishName.split(whereSeparator: \.isWhitespace).joined(separator: " "))
+            fields.append(clean(definitions.texts[card.id], using: Self.englishReplacements).trimmingCharacters(in: .whitespaces))
+        }
         return fields.joined(separator: "\t")
     }
 

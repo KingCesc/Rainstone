@@ -20,6 +20,7 @@ struct CatalogDownload {
     private static let standardSHA = "bc525fa49f0b9cb969756a8d3b44e7c767e12bee8176d2f005e18683debbe580"
     private static let cardsSHA = "71623ae5469a21917bec06dbbc5acdfbaf09f6f52a33bfd1bc790deb06909e9c"
     private static let definitionsSHA = "b61f47972ffb3840c7d2aa1d8ad6be9591f1a33c228d671c1d9dd7182e2940cf"
+    private static let legacyFullSHA = "41a42ec82719fb8ce25f193e2d566f51beba697eb055d65bbe242a3a52977efe"
 
     private enum Stage: String {
         case standard, full
@@ -27,7 +28,7 @@ struct CatalogDownload {
         var checksum: String {
             switch self {
             case .standard: return "83e210d2473691cb9f7ab837119a8d2d74454514a028f0b6822de5f526612f60"
-            case .full: return "41a42ec82719fb8ce25f193e2d566f51beba697eb055d65bbe242a3a52977efe"
+            case .full: return "eba9576aef8d2d11973c865a65f3d6ecd31120ed4d18e0e442148ae38114a9f9"
             }
         }
     }
@@ -65,7 +66,9 @@ struct CatalogDownload {
             return catalog
         }
         let original = directory.appendingPathComponent(String(Self.version)).appendingPathComponent(stage.rawValue)
-        guard let data = try? tables(at: original), digest(data) == stage.checksum else { return nil }
+        guard let data = try? tables(at: original) else { return nil }
+        let checksum = digest(data)
+        guard checksum == stage.checksum || (stage == .full && !L10n.isEnglish && checksum == Self.legacyFullSHA) else { return nil }
         return try? Catalog(url: original.appendingPathComponent("cards.tsv"))
     }
 
@@ -165,14 +168,14 @@ struct CatalogDownload {
 
     func load(standardReady: @escaping @MainActor (Catalog) -> Void) async throws -> Catalog {
         if let full = cached(.full) { return full }
-        let standard = cached(.standard)
+        let standard = L10n.isEnglish ? nil : cached(.standard)
         if let standard { await standardReady(standard) }
         let version = max(standard?.version ?? Self.version, (try? await latestVersion()) ?? Self.version)
         if version > Self.version {
-            return try await newerCatalog(version: version, standardReady: standard == nil ? standardReady : nil)
+            return try await newerCatalog(version: version, standardReady: standard == nil && !L10n.isEnglish ? standardReady : nil)
         }
         let fullJSON: Data
-        if standard != nil {
+        if standard != nil || L10n.isEnglish {
             fullJSON = try await fullCards()
         } else {
             let initial: (json: Data, full: Bool)

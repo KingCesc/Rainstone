@@ -42,7 +42,7 @@ final class HistoryModel: ObservableObject {
                 onAccounts?(stored.compactMap(\.account))
                 loading = false
                 if case .failure = result {
-                    error = "部分对局未能导入，请检查日志和存档目录。"
+                    error = L("部分对局未能导入，请检查日志和存档目录。", "Some games could not be imported. Check the log and replay folders.")
                 }
             }
         }
@@ -109,7 +109,7 @@ final class HistoryModel: ObservableObject {
             selected = id
             replay = saved
         } catch {
-            self.error = "这场对局的回放文件无法读取。"
+            self.error = L("这场对局的回放文件无法读取。", "Could not read this replay file.")
         }
     }
 

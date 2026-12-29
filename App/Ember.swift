@@ -64,21 +64,21 @@ final class Ember: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let menu = NSMenu()
         let appMenu = NSMenu()
         for page in DashboardPage.allCases {
-            let item = appMenu.addItem(withTitle: page.rawValue, action: #selector(openPage(_:)), keyEquivalent: page.shortcut)
+            let item = appMenu.addItem(withTitle: page.title, action: #selector(openPage(_:)), keyEquivalent: page.shortcut)
             item.target = self
             item.representedObject = page
         }
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "隐藏\(trackerName)", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: L("隐藏\(trackerName)", "Hide \(trackerName)"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "退出\(trackerName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: L("退出\(trackerName)", "Quit \(trackerName)"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(withTitle: trackerName, action: nil, keyEquivalent: "").submenu = appMenu
-        let edit = NSMenu(title: "编辑")
-        edit.addItem(withTitle: "剪切", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: "复制", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "粘贴", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.addItem(withTitle: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
-        menu.addItem(withTitle: "编辑", action: nil, keyEquivalent: "").submenu = edit
+        let edit = NSMenu(title: L("编辑", "Edit"))
+        edit.addItem(withTitle: L("剪切", "Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: L("复制", "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: L("粘贴", "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: L("全选", "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        menu.addItem(withTitle: L("编辑", "Edit"), action: nil, keyEquivalent: "").submenu = edit
         NSApp.mainMenu = menu
 
         let frame = NSRect(origin: .zero, size: Self.windowSize(fitting: NSScreen.main?.visibleFrame.size))
@@ -136,13 +136,13 @@ final class Ember: NSObject, NSApplicationDelegate, NSWindowDelegate {
                         activate(next, complete: true)
                     } else {
                         pendingCatalog = next
-                        updateStatus = "新卡表将在本局结束后启用"
+                        updateStatus = L("新卡表将在本局结束后启用", "The new catalog will be available after this match.")
                     }
                 } else if pendingCatalog == nil {
                     updateStatus = ""
                 }
             } catch {
-                if pendingCatalog == nil { updateStatus = "检查更新失败，继续使用本地卡表" }
+                if pendingCatalog == nil { updateStatus = L("检查更新失败，继续使用本地卡表", "Couldn’t check for updates. Using the cached catalog.") }
             }
             if page == .about { refresh() }
             try? await Task.sleep(for: Self.updateInterval)
@@ -337,13 +337,13 @@ final class Ember: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let code = board.friendly.code else { return }
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(code, forType: .string)
-            overlay.state.message = "已复制"
+            overlay.state.message = L("已复制", "Copied")
         case .paste:
             let text = NSPasteboard.general.string(forType: .string) ?? ""
             opposing = text.split(whereSeparator: \.isNewline).lazy.compactMap {
-                Deck(code: String($0), name: "推测牌库")
+                Deck(code: String($0), name: L("推测牌库", "Predicted deck"))
             }.first
-            overlay.state.message = opposing == nil ? "无有效代码" : "已导入"
+            overlay.state.message = opposing == nil ? L("无有效代码", "Invalid code") : L("已导入", "Imported")
         case .clear: opposing = nil
         case .pool(let id):
             showPool(id, friendly: friendly)
@@ -382,7 +382,7 @@ final class Ember: NSObject, NSApplicationDelegate, NSWindowDelegate {
             pool = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         }
         self.pool = pool
-        pool.title = "\(trackerName) · 卡池"
+        pool.title = L("\(trackerName) · 卡池", "\(trackerName) · Card Pools")
         pool.appearance = NSAppearance(named: .darkAqua)
         pool.isReleasedWhenClosed = false
         let context = friendly ? board.poolContext : board.opponentPoolContext
@@ -404,8 +404,8 @@ final class Ember: NSObject, NSApplicationDelegate, NSWindowDelegate {
            let code = board.friendly.code, let deck = Deck(code: code, name: board.friendly.title),
            Catalog.heroes.contains(board.opponent.title) {
             let record = history.deckResults.record(for: deck, against: board.opponent.title, catalog: catalog)
-            let result = record.games == 0 ? "暂无战绩" : "\(record.wins) 胜 \(record.losses) 负 · \(record.games) 局"
-            right.state.matchup = "对\(board.opponent.title) · \(result)"
+            let result = record.games == 0 ? L("暂无战绩", "No games") : L("\(record.wins) 胜 \(record.losses) 负 · \(record.games) 局", "\(record.wins)W \(record.losses)L · \(record.games) total")
+            right.state.matchup = L("对\(board.opponent.title) · \(result)", "vs. \(L10n.label(board.opponent.title)) · \(result)")
         }
         if let pool, pool.isVisible, let host = pool.contentView as? NSHostingView<PoolBrowser> {
             let context = host.rootView.context.viewingOpponent ? board.opponentPoolContext : board.poolContext

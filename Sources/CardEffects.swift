@@ -2,22 +2,22 @@ extension Card {
     var choiceDiscount: Int { id == "EDR_270" ? 2 : 0 }
 
     func choiceTitle(discovery: Bool) -> String {
-        if choiceDiscount > 0 { return "\(name) · 减\(choiceDiscount)费" }
+        if choiceDiscount > 0 { return L("\(name) · 减\(choiceDiscount)费", "\(name) · −\(choiceDiscount) mana") }
         switch id {
-        case CardEffects.waveShaping: return "\(name) · 其余置底"
-        case CardEffects.kaldoreiCultivator: return "\(name) · 选中置底"
-        case "TLC_515": return "\(name) · 打出再选"
-        case "TLC_451": return "\(name) · 临时"
-        case "CORE_EDR_004", "CORE_EDR_004_2026": return "\(name) · 黑暗之赐"
-        case "WW_411": return "\(name) · 快枪"
-        default: return (discovery ? "发现 · " : "选择 · ") + name
+        case CardEffects.waveShaping: return L("\(name) · 其余置底", "\(name) · Rest to bottom")
+        case CardEffects.kaldoreiCultivator: return L("\(name) · 选中置底", "\(name) · Pick goes to bottom")
+        case "TLC_515": return L("\(name) · 打出再选", "\(name) · Play to pick again")
+        case "TLC_451": return L("\(name) · 临时", "\(name) · Temporary")
+        case "CORE_EDR_004", "CORE_EDR_004_2026": return L("\(name) · 黑暗之赐", "\(name) · Dark Gift")
+        case "WW_411": return L("\(name) · 快枪", "\(name) · Quickdraw")
+        default: return (discovery ? L("发现 · ", "Discover · ") : L("选择 · ", "Choose · ")) + name
         }
     }
 }
 
 enum Cthun {
     static let card = "BE_013"
-    static let abilities = ["愤怒", "领域", "凝视", "仆从"]
+    static let abilities = [L("愤怒", "Wrath"), L("领域", "Domain"), L("凝视", "Glare"), L("仆从", "Servants")]
     static let abilityTags: [Substring: Int] = Dictionary(uniqueKeysWithValues: abilities.indices.map {
         ("tag=CTHUN_ABILITY\($0 + 1)_USED", $0 + 1)
     })
@@ -34,38 +34,38 @@ struct PlayerEffect {
 
     var badge: String {
         if let total, let progress { return "\(progress)/\(total)" }
-        return affectsUs ? "我方" : "对手"
+        return affectsUs ? L("我方", "You") : L("对手", "Foe")
     }
 
     var summary: String? {
         switch effect {
-        case "BE_771e": return "克苏恩减 1 费"
-        case "BE_EVENT_108e": return "古神减 2 费"
-        case "BE_209e2": return "召唤的元素变为 5/5"
-        case "BE_565e": return "突袭随从获得冲锋"
-        case "BE_852e": return "复制打出的亡语随从"
-        case "BE_784t4e": return "下一张牌减 5 费"
-        case "JAIL_719e2": return "虚空每回合取 2 张"
-        case "JAIL_860e": return "主厨 · 10 点法力"
-        case "JAIL_800hp1e": return "下个随从减 2 费"
-        case "JAIL_122e5": return "施法后召唤同费随从"
+        case "BE_771e": return L("克苏恩减 1 费", "C'Thun costs 1 less")
+        case "BE_EVENT_108e": return L("古神减 2 费", "Old Gods cost 2 less")
+        case "BE_209e2": return L("召唤的元素变为 5/5", "Summoned Elementals are 5/5")
+        case "BE_565e": return L("突袭随从获得冲锋", "Rush minions gain Charge")
+        case "BE_852e": return L("复制打出的亡语随从", "Copy Deathrattle minions played")
+        case "BE_784t4e": return L("下一张牌减 5 费", "Next card costs 5 less")
+        case "JAIL_719e2": return L("虚空每回合取 2 张", "Void · 2 cards per turn")
+        case "JAIL_860e": return L("主厨 · 10 点法力", "Chef · 10 mana")
+        case "JAIL_800hp1e": return L("下个随从减 2 费", "Next minion costs 2 less")
+        case "JAIL_122e5": return L("施法后召唤同费随从", "Spells summon equal-cost minions")
         case "TLC_435e", "TLC_442e", "TLC_464e", "TLC_515e", "TLC_824e", "TLC_900e":
-            return "打出发现牌可再选"
-        case "TLC_257e1": return "随从牌均为 5 费"
-        case "RLK_706e3": return "回合结束打脸 3 点"
-        case "MAW_024e2", "MAW_024e3": return "回合开始多抽 1 张"
-        case "REV_314e": return "自然法术召唤雏龙"
-        case "MEND_800e": return "白银之手新兵 +1 攻击"
-        case "MEND_801e": return "白银之手新兵 +1 生命"
-        case "MEND_803e": return "白银之手新兵 +1/+1"
-        case "SC_002e": return "异虫随从 +1 攻击"
-        case "ETC_371e1": return "过载牌减 1 费"
-        case "WW_383e": return "复制下张抽到的法术"
-        case "GDB_333e": return "下把武器减 1 费"
-        case "EX1_145o": return "下个法术减 2 费"
-        case "REV_939e": return "下一张牌减 2 费"
-        case "SCH_713e": return "法术加 1 费"
-        case "CAP_106e": return "火炮手额外开火"
+            return L("打出发现牌可再选", "Play a Discover pick to pick again")
+        case "TLC_257e1": return L("随从牌均为 5 费", "Minions cost 5")
+        case "RLK_706e3": return L("回合结束打脸 3 点", "End of turn · 3 to enemy hero")
+        case "MAW_024e2", "MAW_024e3": return L("回合开始多抽 1 张", "Draw 1 extra per turn")
+        case "REV_314e": return L("自然法术召唤雏龙", "Nature spells summon Dragons")
+        case "MEND_800e": return L("白银之手新兵 +1 攻击", "Silver Hand Recruits +1 Attack")
+        case "MEND_801e": return L("白银之手新兵 +1 生命", "Silver Hand Recruits +1 Health")
+        case "MEND_803e": return L("白银之手新兵 +1/+1", "Silver Hand Recruits +1/+1")
+        case "SC_002e": return L("异虫随从 +1 攻击", "Zerg minions +1 Attack")
+        case "ETC_371e1": return L("过载牌减 1 费", "Overload cards cost 1 less")
+        case "WW_383e": return L("复制下张抽到的法术", "Copy next spell drawn")
+        case "GDB_333e": return L("下把武器减 1 费", "Next weapon costs 1 less")
+        case "EX1_145o": return L("下个法术减 2 费", "Next spell costs 2 less")
+        case "REV_939e": return L("下一张牌减 2 费", "Next card costs 2 less")
+        case "SCH_713e": return L("法术加 1 费", "Spells cost 1 more")
+        case "CAP_106e": return L("火炮手额外开火", "Cannoneers fire again")
         default: return nil
         }
     }

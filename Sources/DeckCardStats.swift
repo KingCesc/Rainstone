@@ -1,17 +1,23 @@
 import Foundation
 
 struct DeckCardStats {
-    enum Metric: String, CaseIterable {
-        case offered = "起手见到"
-        case kept = "起手保留"
-        case discovered = "发现选取"
-        case played = "打出"
+    enum Metric: CaseIterable {
+        case offered, kept, discovered, played
+
+        var title: String {
+            switch self {
+            case .offered: return L("起手见到", "Offered")
+            case .kept: return L("起手保留", "Kept")
+            case .discovered: return L("发现选取", "Discovered")
+            case .played: return L("打出", "Played")
+            }
+        }
 
         var denominator: String {
             switch self {
-            case .offered, .played: return "出现局 / 有记录"
-            case .kept: return "保留 / 见到"
-            case .discovered: return "选取 / 提供"
+            case .offered, .played: return L("出现局 / 有记录", "Games / Total")
+            case .kept: return L("保留 / 见到", "Kept / Offered")
+            case .discovered: return L("选取 / 提供", "Picked / Offered")
             }
         }
     }

@@ -16,7 +16,7 @@ struct DeckVersions: View {
         let rows = changes.filter { adding ? $0.delta > 0 : $0.delta < 0 }
         let tint: Color = adding ? .jade : .brass
         return VStack(alignment: .leading, spacing: 8) {
-            Text((adding ? "加入" : "移出") + " · \(rows.reduce(0) { $0 + abs($1.delta) })")
+            Text((adding ? L("加入", "Added") : L("移出", "Removed")) + " · \(rows.reduce(0) { $0 + abs($1.delta) })")
                 .font(.headline).foregroundStyle(tint)
             ForEach(rows.indices, id: \.self) { index in
                 let change = rows[index]
@@ -26,7 +26,7 @@ struct DeckVersions: View {
                     VStack(alignment: .leading) {
                         Text(card?.name ?? "DBF \(change.dbf)").lineLimit(1).minimumScaleFactor(0.7)
                         if let owner = change.owner {
-                            Text("备选 · " + (catalog.card(dbf: owner)?.name ?? "DBF \(owner)"))
+                            Text(L("备选 · ", "Sideboard · ") + (catalog.card(dbf: owner)?.name ?? "DBF \(owner)"))
                                 .font(.caption).foregroundStyle(Color.mist)
                         }
                     }
@@ -48,11 +48,11 @@ struct DeckVersions: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text(family.count > 1 ? "同系列 · \(family.count) 个版本" : "独立构筑").font(.headline)
+                    Text(family.count > 1 ? L("同系列 · \(family.count) 个版本", "\(family.count) versions in group") : L("独立构筑", "Standalone deck")).font(.headline)
                     Spacer()
                     if family.count > 1 {
-                        Button("拆出当前版本") { library.separate(active) }
-                            .help("从该系列拆出，保留原牌表和对战记录")
+                        Button(L("拆出当前版本", "Ungroup This Version")) { library.separate(active) }
+                            .help(L("从该系列拆出，保留原牌表和对战记录", "Remove this version from the group and keep its deck list and match history"))
                     }
                 }
                 if family.count > 1 {
@@ -65,34 +65,34 @@ struct DeckVersions: View {
                                     .frame(maxWidth: .infinity, alignment: .leading).padding(10)
                                     .foregroundStyle(current ? Color.jade : Color.mist)
                                     .background(current ? Color.jade.opacity(0.15) : .white.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
-                            }.buttonStyle(.plain).help("切换到此版本")
+                            }.buttonStyle(.plain).help(L("切换到此版本", "Switch to this version"))
                         }
                     }
                 }
-                Text("可从同步、导入或历史存档中选择构筑对比。归组后可切换版本、查看系列合计，原牌表不变。")
+                Text(L("可从同步、导入或历史存档中选择构筑对比。归组后可切换版本、查看系列合计，原牌表不变。", "Compare synced, imported or archived decks. Group versions to switch between them and see combined stats. Your deck lists stay intact."))
                     .font(.callout).foregroundStyle(Color.mist)
                 Divider()
                 if let target {
                     let linked = family.contains { $0.build == target.build }
-                    Picker("对比目标", selection: Binding(get: { target }, set: { comparison = $0 })) {
+                    Picker(L("对比目标", "Compare with"), selection: Binding(get: { target }, set: { comparison = $0 })) {
                         ForEach(others, id: \.self) { index in
                             Text(title(versions[index], index)).tag(versions[index])
                         }
                     }
                     HStack {
-                        Button("切换到目标") { select(target) }
+                        Button(L("切换到目标", "Switch Deck")) { select(target) }
                         if !linked {
                             let merge = library.versions(of: target).count > 1
-                            Button(merge ? "合并两个系列" : "归入同一系列") { library.join(active, with: target) }
+                            Button(merge ? L("合并两个系列", "Merge Groups") : L("归入同一系列", "Group Versions")) { library.join(active, with: target) }
                                 .foregroundStyle(Color.jade)
                         } else {
-                            Text("已在同一系列").foregroundStyle(Color.jade)
+                            Text(L("已在同一系列", "Already grouped")).foregroundStyle(Color.jade)
                         }
                     }
                     Text(library.versionName(active) + "  →  " + library.versionName(target)).font(.headline).lineLimit(2)
                     let changes = active.changes(to: target)
                     if changes.isEmpty {
-                        Text("主牌和备选牌相同").foregroundStyle(Color.mist)
+                        Text(L("主牌和备选牌相同", "The decks and sideboards are identical.")).foregroundStyle(Color.mist)
                     } else {
                         HStack(alignment: .top, spacing: 12) {
                             replacements(changes, adding: false)
@@ -100,7 +100,7 @@ struct DeckVersions: View {
                         }
                     }
                 } else {
-                    Text("导入另一份不同构筑后即可对比。").foregroundStyle(Color.mist)
+                    Text(L("导入另一份不同构筑后即可对比。", "Import a different deck to compare versions.")).foregroundStyle(Color.mist)
                 }
             }.padding(.trailing, 12)
         }
@@ -118,9 +118,9 @@ struct DeckRecordView: View {
             Text(title).fontWeight(.medium)
             Spacer(minLength: 0)
             if totals.games == 0 {
-                Text("暂无胜负记录").foregroundStyle(Color.mist)
+                Text(L("暂无胜负记录", "No wins or losses")).foregroundStyle(Color.mist)
             } else {
-                Text("\(totals.games) 局 · \(totals.wins) 胜 \(totals.losses) 负").foregroundStyle(Color.mist)
+                Text(L("\(totals.games) 局 · \(totals.wins) 胜 \(totals.losses) 负", "\(totals.games) total · \(totals.wins) W \(totals.losses) L")).foregroundStyle(Color.mist)
                 Text(totals.winRate).frame(minWidth: 54, alignment: .trailing).foregroundStyle(Color.jade)
             }
         }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.72).padding(10)
@@ -132,35 +132,35 @@ struct DeckRecordView: View {
         let classes = opponents.keys.sorted { (opponents[$0]!.count, $0) > (opponents[$1]!.count, $1) }
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
-                record("全部", matches)
+                record(L("全部", "All"), matches)
                 if matches.isEmpty {
-                    Text("暂无该构筑的对战记录").foregroundStyle(Color.mist)
+                    Text(L("暂无该构筑的对战记录", "No games recorded for this version")).foregroundStyle(Color.mist)
                 } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 218))]) {
-                        record("先手", matches.filter { $0.friendlyFirst == true })
-                        record("后手", matches.filter { $0.friendlyFirst == false })
+                        record(L("先手", "First"), matches.filter { $0.friendlyFirst == true })
+                        record(L("后手", "Second"), matches.filter { $0.friendlyFirst == false })
                     }
                     let missing = matches.filter { $0.friendlyFirst == nil }.count
                     if missing > 0 {
-                        Text("\(missing) 局缺少先后手记录").font(.caption).foregroundStyle(Color.mist)
+                        Text(L("\(missing) 局缺少先后手记录", "Play order unknown for \(missing) \(missing == 1 ? "game" : "games")")).font(.caption).foregroundStyle(Color.mist)
                     }
-                    Text("对阵职业").font(.headline).padding(.top, 8)
+                    Text(L("对阵职业", "Matchups by Class")).font(.headline).padding(.top, 8)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 218))]) {
-                        ForEach(classes, id: \.self) { hero in record(hero, opponents[hero] ?? []) }
+                        ForEach(classes, id: \.self) { hero in record(L10n.label(hero), opponents[hero] ?? []) }
                     }
-                    Text("最近对局 · \(matches.count) 局").font(.headline).padding(.top, 8)
+                    Text(L("最近对局 · \(matches.count) 局", "Recent Games · \(matches.count)")).font(.headline).padding(.top, 8)
                     ForEach(matches) { match in
                         Button { openMatch(match.id) } label: {
                             HStack {
                                 Text(match.started, format: .dateTime.year().month(.twoDigits).day(.twoDigits).hour().minute())
                                     .foregroundStyle(Color.mist)
-                                Text(DeckResults.opponent(match, catalog: catalog))
+                                Text(L10n.label(DeckResults.opponent(match, catalog: catalog)))
                                 Text(match.opponentName ?? "").lineLimit(1)
                                 Spacer(minLength: 0)
-                                Text(match.result ?? "未知").foregroundStyle(match.result == "胜利" ? Color.jade : Color.brass)
+                                Text(match.resultTitle).foregroundStyle(match.result == "胜利" ? Color.jade : Color.brass)
                                 Image(systemName: "play.circle")
                             }.padding(10).background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
-                        }.buttonStyle(.plain).help("打开这场回放")
+                        }.buttonStyle(.plain).help(L("打开这场回放", "Open replay"))
                     }
                 }
             }.padding(.trailing, 12)
@@ -187,7 +187,7 @@ struct DeckCardReport: View {
             Spacer(minLength: 0)
             Text("\(sample.count)").frame(width: 36)
             Text(ratio).frame(width: 96)
-            Text("\(record.wins) 胜 \(record.losses) 负").frame(width: 84)
+            Text(L("\(record.wins) 胜 \(record.losses) 负", "\(record.wins) W \(record.losses) L")).frame(width: 84)
             Text(record.winRate).frame(width: 62, alignment: .trailing).foregroundStyle(Color.jade)
         }.font(.callout.monospacedDigit()).padding(9)
             .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 6))
@@ -201,39 +201,39 @@ struct DeckCardReport: View {
         let stats = DeckCardStats(filtered, metric: metric, source: selected)
         let cards = stats.cards.keys.sorted { (stats.cards[$0]!.count, name($0), $0) > (stats.cards[$1]!.count, name($1), $1) }
         VStack(alignment: .leading, spacing: 12) {
-            Picker("统计指标", selection: $metric) {
-                ForEach(DeckCardStats.Metric.allCases, id: \.self) { item in Text(item.rawValue).tag(item) }
+            Picker(L("统计指标", "Metric"), selection: $metric) {
+                ForEach(DeckCardStats.Metric.allCases, id: \.self) { item in Text(item.title).tag(item) }
             }.labelsHidden().pickerStyle(.segmented)
             HStack {
-                Picker("先后手", selection: $first) {
-                    Text("全部对局").tag(nil as Bool?)
-                    Text("先手").tag(true as Bool?)
-                    Text("后手").tag(false as Bool?)
+                Picker(L("先后手", "Play Order"), selection: $first) {
+                    Text(L("全部对局", "All Games")).tag(nil as Bool?)
+                    Text(L("先手", "First")).tag(true as Bool?)
+                    Text(L("后手", "Second")).tag(false as Bool?)
                 }.labelsHidden().frame(width: 100)
                 if metric == .discovered && !sources.isEmpty {
-                    Picker("来源", selection: Binding(get: { selected }, set: { source = $0 })) {
-                        Text("全部来源").tag(nil as String?)
+                    Picker(L("来源", "Source"), selection: Binding(get: { selected }, set: { source = $0 })) {
+                        Text(L("全部来源", "All Sources")).tag(nil as String?)
                         ForEach(sources, id: \.self) { id in Text(name(id)).tag(Optional(id)) }
                     }.labelsHidden().frame(maxWidth: 180)
                 }
                 Spacer(minLength: 0)
-                Text("有效样本 \(stats.games) 局").foregroundStyle(Color.jade)
+                Text(L("有效样本 \(stats.games) 局", "Games included · \(stats.games)")).foregroundStyle(Color.jade)
             }
-            Text("仅统计有该项记录的胜负局。次数含重复，胜负按发生该事件的对局去重。")
+            Text(L("仅统计有该项记录的胜负局。次数含重复，胜负按发生该事件的对局去重。", "Includes wins and losses with data for this metric. Counts include repeats. Wins and losses count each game once per card."))
                 .font(.caption).foregroundStyle(Color.mist)
             if cards.isEmpty {
-                Text(stats.games == 0 ? "暂无可统计的记录，缺少字段的旧回放已排除。" : "这些对局中没有对应记录。")
+                Text(stats.games == 0 ? L("暂无可统计的记录，缺少字段的旧回放已排除。", "No eligible games. Older replays with missing data are excluded.") : L("这些对局中没有对应记录。", "No matching events in these games."))
                     .foregroundStyle(Color.mist)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 5) {
                         HStack(spacing: 6) {
-                            Text("卡牌")
+                            Text(L("卡牌", "Card"))
                             Spacer(minLength: 0)
-                            Text("次数").frame(width: 36)
+                            Text(L("次数", "Count")).frame(width: 36)
                             Text(metric.denominator).frame(width: 96)
-                            Text("胜负").frame(width: 84)
-                            Text("胜率").frame(width: 62, alignment: .trailing)
+                            Text(L("胜负", "W/L")).frame(width: 84)
+                            Text(L("胜率", "Win rate")).frame(width: 62, alignment: .trailing)
                         }.font(.caption).foregroundStyle(Color.mist).padding(9)
                         ForEach(cards, id: \.self) { id in row(id, stats: stats) }
                     }.padding(.trailing, 12)

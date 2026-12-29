@@ -65,30 +65,38 @@ struct TimerLayout {
     }
 }
 
-enum Zone: String {
-    case top = "牌库顶"
-    case deck = "牌库"
-    case bottom = "牌库底"
-    case revealed = "已公开"
-    case hand = "手牌"
-    case known = "已知手牌"
-    case field = "场上"
-    case other = "已用完"
-    case grave = "坟场"
-    case secrets = "奥秘"
-    case evidence = "排除依据"
-    case effects = "效果与进度"
-    case expected = "推测牌库"
-    case choices = "发现与选择"
-    case extras = "额外获得"
-    case discoveries = "发现记录"
+enum Zone {
+    case top, deck, bottom, revealed, hand, known, field, other, grave
+    case secrets, evidence, effects, expected, choices, extras, discoveries
+
+    var title: String {
+        switch self {
+        case .top: return L("牌库顶", "Top of deck")
+        case .deck: return L("牌库", "Deck")
+        case .bottom: return L("牌库底", "Bottom of deck")
+        case .revealed: return L("已公开", "Revealed")
+        case .hand: return L("手牌", "Hand")
+        case .known: return L("已知手牌", "Known hand")
+        case .field: return L("场上", "Board")
+        case .other: return L("已用完", "Depleted")
+        case .grave: return L("坟场", "Graveyard")
+        case .secrets: return L("奥秘", "Secrets")
+        case .evidence: return L("排除依据", "Ruled out")
+        case .effects: return L("效果与进度", "Effects & progress")
+        case .expected: return L("推测牌库", "Estimated deck")
+        case .choices: return L("发现与选择", "Choices")
+        case .extras: return L("额外获得", "Extra cards")
+        case .discoveries: return L("发现记录", "Discover history")
+        }
+    }
 
     var inDeck: Bool { self == .deck || self == .top || self == .bottom }
 }
 
-enum PanelTab: String, CaseIterable {
-    case deck = "牌表"
-    case history = "记录"
+enum PanelTab: CaseIterable {
+    case deck, history
+
+    var title: String { self == .deck ? L("牌表", "Deck") : L("记录", "History") }
 }
 
 enum CardRowSize: Int, CaseIterable {
@@ -106,9 +114,9 @@ enum CardRowSize: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .small: return "偏小"
-        case .normal: return "正常"
-        case .large: return "偏大"
+        case .small: return L("偏小", "Small")
+        case .normal: return L("正常", "Normal")
+        case .large: return L("偏大", "Large")
         }
     }
 }
@@ -176,8 +184,8 @@ struct PanelLayout {
             guard always || !cards.isEmpty else { return }
             let total = count ?? cards.reduce(0) { $0 + $1.count }
             let folded = !graveyard && state.folded.contains(zone)
-            var label = zone == .choices ? side.choiceTitle ?? zone.rawValue : zone.rawValue
-            if zone == .deck && (!side.top.isEmpty || !side.bottomGroups.isEmpty) { label = "牌库 · 其余" }
+            var label = zone == .choices ? side.choiceTitle ?? zone.title : zone.title
+            if zone == .deck && (!side.top.isEmpty || !side.bottomGroups.isEmpty) { label = L("牌库 · 其余", "Rest of deck") }
             sections.append(PanelGroup(id: zone, title: "\(label) (\(total))", folded: folded,
                                        cards: folded ? [] : cards, hints: []))
         }
@@ -201,8 +209,8 @@ struct PanelLayout {
             if side.secretCount > 0 && state.features.contains(.secrets) {
                 let folded = state.folded.contains(.secrets)
                 let count = side.hints.filter { !$0.known }.count
-                let removed = side.excluded > 0 ? " · 排除 \(side.excluded)" : ""
-                let title = "奥秘 (\(side.secretCount)) · 候选 \(count)" + removed
+                let removed = side.excluded > 0 ? L(" · 排除 \(side.excluded)", " · \(side.excluded) out") : ""
+                let title = L("奥秘 (\(side.secretCount)) · 候选 \(count)", "Secrets (\(side.secretCount)) · \(count) possible") + removed
                 sections.append(PanelGroup(id: .secrets, title: title, folded: folded,
                                            cards: [], hints: folded ? [] : side.hints))
                 if !folded {

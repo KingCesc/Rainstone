@@ -36,7 +36,7 @@ struct HandTurns: View {
                 let rise = cards.count <= 3 || gameHeight == 0 ? 0 : 1.53 * x * x / gameHeight
                 let roomAbove = markerTop - rise >= diameter
                 let coin = card.opening == .coin
-                let label = card.opening == .replacement ? "换牌所得" : (card.opening == .kept ? "起手保留" : "第 \(card.mark) 回合")
+                let label = card.opening == .replacement ? L("换牌所得", "Mulligan replacement") : (card.opening == .kept ? L("起手保留", "Kept in opening hand") : L("第 \(card.mark) 回合", "Turn \(card.mark)"))
                 let tint = card.sourceName == nil ? blue : Color.jade
                 Text(card.mark)
                     .font(.system(size: diameter * 0.59, weight: .bold, design: .rounded))
@@ -75,7 +75,7 @@ struct HandTurns: View {
                         }
                     }
                     .offset(y: -rise)
-                    .accessibilityLabel("第 \(index + 1) 张，" + (coin ? "开局幸运币" : label) + (card.sourceName.map { "，来自" + $0 } ?? ""))
+                    .accessibilityLabel(L("第 \(index + 1) 张，", "Card \(index + 1), ") + (coin ? L("开局幸运币", "The Coin from the opening hand") : label) + (card.sourceName.map { L("，来自", ", from ") + $0 } ?? ""))
             }
         }
         .onChange(of: cards) { current in

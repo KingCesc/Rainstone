@@ -3,11 +3,17 @@ import SwiftUI
 private typealias LibraryState<Value> = SwiftUI.State<Value>
 
 struct DeckLibraryView: View {
-    private enum Section: String, CaseIterable {
-        case library = "全部套牌"
-        case results = "对局战绩"
-        case cards = "单卡表现"
-        case versions = "版本对比"
+    private enum Section: CaseIterable {
+        case library, results, cards, versions
+
+        var title: String {
+            switch self {
+            case .library: return L("全部套牌", "All Decks")
+            case .results: return L("对局战绩", "Results")
+            case .cards: return L("单卡表现", "Card Stats")
+            case .versions: return L("版本对比", "Compare")
+            }
+        }
     }
 
     @ObservedObject var library: DeckLibrary
@@ -26,31 +32,31 @@ struct DeckLibraryView: View {
     @LibraryState private var combined = false
 
     private func profession(_ deck: Deck) -> String {
-        catalog.card(dbf: deck.hero)?.playerClass ?? "未知职业"
+        L10n.label(catalog.card(dbf: deck.hero)?.playerClass ?? "未知职业")
     }
 
     private func paste() {
         let text = NSPasteboard.general.string(forType: .string) ?? ""
         guard let deck = Deck.pasted(text, catalog: catalog) else {
-            message = "剪贴板中没有有效套牌代码"
+            message = L("剪贴板中没有有效套牌代码", "No valid deck code on the clipboard")
             return
         }
         query = ""
         section = .library
         if let existing = library.decks.first(where: { $0.build == deck.build }) {
             selection = existing
-            message = "已有相同构筑，已选中"
+            message = L("已有相同构筑，已选中", "Selected the matching deck")
         } else {
             library.add(deck)
             selection = deck
-            message = "已导入到本机"
+            message = L("已导入到本机", "Imported to this Mac")
         }
     }
 
     private var search: some View {
         HStack {
             Image(systemName: "magnifyingglass")
-            TextField("搜索套牌、卡名、职业或模式", text: Binding(get: { query }, set: {
+            TextField(L("搜索套牌、卡名、职业或模式", "Search by deck, card, class or format"), text: Binding(get: { query }, set: {
                 query = $0
                 message = ""
             })).textFieldStyle(.plain)
@@ -65,11 +71,11 @@ struct DeckLibraryView: View {
 
     private func header(_ count: Int, versions: [Deck], active: Deck?) -> some View {
         HStack(spacing: 12) {
-            Text("套牌管理").font(.title2.bold())
+            Text(L("套牌管理", "Decks")).font(.title2.bold())
             if section == .library {
-                Text("\(count) 副").font(.callout.monospacedDigit()).foregroundStyle(Color.jade)
+                Text(L("\(count) 副", count == 1 ? "1 deck" : "\(count) decks")).font(.callout.monospacedDigit()).foregroundStyle(Color.jade)
             } else if let active {
-                Picker("切换套牌", selection: Binding(get: { active }, set: { selection = $0 })) {
+                Picker(L("切换套牌", "Switch Deck"), selection: Binding(get: { active }, set: { selection = $0 })) {
                     ForEach(versions.indices, id: \.self) { index in
                         Text(versionTitle(versions[index], index: index)).tag(versions[index])
                     }
@@ -84,7 +90,7 @@ struct DeckLibraryView: View {
                 }
             if section == .library { search }
             Button(action: paste) {
-                Label("从剪贴板导入", systemImage: "doc.on.clipboard")
+                Label(L("从剪贴板导入", "Import from Clipboard"), systemImage: "doc.on.clipboard")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Color.ink).padding(.horizontal, 13)
                     .frame(height: 29).background(Color.brass, in: Capsule())
@@ -93,8 +99,8 @@ struct DeckLibraryView: View {
     }
 
     private func versionTitle(_ deck: Deck, index: Int) -> String {
-        let source = library.game.contains(deck) || library.imported.contains(deck) ? "" : " · 存档"
-        return "\(index + 1). \(library.versionName(deck)) · \(profession(deck)) · \(deck.format)" + source
+        let source = library.game.contains(deck) || library.imported.contains(deck) ? "" : L(" · 存档", " · Archived")
+        return "\(index + 1). \(library.versionName(deck)) · \(profession(deck)) · \(L10n.label(deck.format))" + source
     }
 
     private func deckCard(_ deck: Deck, selected: Bool) -> some View {
@@ -113,11 +119,11 @@ struct DeckLibraryView: View {
                         Text(library.versionName(deck)).font(.system(size: 16, weight: .bold))
                             .lineLimit(1).minimumScaleFactor(0.8)
                         if manual == deck {
-                            Label("用于记牌", systemImage: "pin.fill").font(.caption).foregroundStyle(Color.brass)
+                            Label(L("用于记牌", "Tracking"), systemImage: "pin.fill").font(.caption).foregroundStyle(Color.brass)
                         } else if versions.count > 1 {
-                            Label("系列 · \(versions.count) 个版本", systemImage: "square.stack").font(.caption).foregroundStyle(Color.jade)
+                            Label(L("系列 · \(versions.count) 个版本", "\(versions.count) versions"), systemImage: "square.stack").font(.caption).foregroundStyle(Color.jade)
                         } else if !library.game.contains(deck) {
-                            Text("本地导入").font(.caption).foregroundStyle(Color.brass)
+                            Text(L("本地导入", "Imported")).font(.caption).foregroundStyle(Color.brass)
                         }
                     }
                     .shadow(color: .black, radius: 2, y: 1)
@@ -139,16 +145,16 @@ struct DeckLibraryView: View {
                     }
                 }
                 HStack(spacing: 8) {
-                    Text("\(profession(deck)) · \(deck.format)")
+                    Text("\(profession(deck)) · \(L10n.label(deck.format))")
                     Spacer(minLength: 0)
                     if record.games > 0 {
-                        Text("\(record.games) 局")
+                        Text(L("\(record.games) 局", record.games == 1 ? "1 game" : "\(record.games) games"))
                         Text(record.winRate).fontWeight(.semibold).foregroundStyle(Color.jade)
                     } else {
-                        Text("暂无战绩").foregroundStyle(Color.mist.opacity(0.7))
+                        Text(L("暂无战绩", "No games")).foregroundStyle(Color.mist.opacity(0.7))
                     }
                 }
-                .font(.system(size: 12).monospacedDigit()).foregroundStyle(Color.mist)
+                .font(.system(size: 12).monospacedDigit()).foregroundStyle(Color.mist).lineLimit(1).minimumScaleFactor(0.8)
                 .padding(.horizontal, 12).frame(height: 34)
             }
             .background(selected ? Color.jade.opacity(0.14) : Color.white.opacity(highlight ? 0.11 : 0.055))
@@ -161,7 +167,7 @@ struct DeckLibraryView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
         .contextMenu {
             ForEach(Section.allCases.dropFirst(), id: \.self) { page in
-                Button(page.rawValue) { selection = deck; section = page }
+                Button(page.title) { selection = deck; section = page }
             }
         }
         .onHover { inside in
@@ -209,7 +215,7 @@ struct DeckLibraryView: View {
             LazyVStack(spacing: 1) {
                 rows(deck.cards)
                 ForEach(deck.build.sideboards.keys.sorted(), id: \.self) { owner in
-                    Text("备选牌 · \(catalog.card(dbf: owner)?.name ?? "DBF \(owner)")")
+                    Text(L("备选牌 · ", "Sideboard · ") + (catalog.card(dbf: owner)?.name ?? "DBF \(owner)"))
                         .font(.headline).foregroundStyle(Color.brass).padding(.vertical, 8)
                     rows(deck.build.sideboards[owner] ?? [:])
                 }
@@ -228,40 +234,41 @@ struct DeckLibraryView: View {
             HStack {
                 Text(library.versionName(deck)).font(.title3.bold()).lineLimit(1).help(deck.name)
                 Spacer()
-                Text(game ? "游戏同步" : (imported ? "本地导入" : "存档构筑")).font(.caption).foregroundStyle(Color.jade)
+                Text(game ? L("游戏同步", "Synced") : (imported ? L("本地导入", "Imported") : L("存档构筑", "Archived"))).font(.caption).foregroundStyle(Color.jade)
             }
-            Text("\(profession(deck)) · \(deck.format) · \(deck.cards.values.reduce(0, +)) 张")
+            let count = deck.cards.values.reduce(0, +)
+            Text("\(profession(deck)) · \(L10n.label(deck.format)) · " + L("\(count) 张", count == 1 ? "1 card" : "\(count) cards"))
                 .font(.callout).foregroundStyle(Color.mist)
             HStack {
-                Text("本版").foregroundStyle(Color.mist)
+                Text(L("本版", "Version")).foregroundStyle(Color.mist)
                 Text(record.winRate).font(.title3.bold()).foregroundStyle(Color.jade)
                 Spacer()
-                Text(record.games == 0 ? "暂无战绩" : "\(record.wins) 胜  \(record.losses) 负  ·  \(record.games) 局")
+                Text(record.games == 0 ? L("暂无战绩", "No games") : L("\(record.wins) 胜  \(record.losses) 负  ·  \(record.games) 局", "\(record.wins) W  \(record.losses) L  ·  \(record.games) total"))
             }.monospacedDigit().padding(10).background(Color.ink.opacity(0.65), in: RoundedRectangle(cornerRadius: 8))
             HStack {
                 Button {
                     NSPasteboard.general.clearContents()
-                    message = NSPasteboard.general.setString(deck.code, forType: .string) ? "已复制套牌代码" : "复制失败"
-                } label: { Label("复制代码", systemImage: "doc.on.doc") }
-                Button(fixed ? "恢复自动识别" : "用于记牌") {
+                    message = NSPasteboard.general.setString(deck.code, forType: .string) ? L("已复制套牌代码", "Deck code copied") : L("复制失败", "Copy failed")
+                } label: { Label(L("复制代码", "Copy Code"), systemImage: "doc.on.doc") }
+                Button(fixed ? L("恢复自动识别", "Auto-Detect") : L("用于记牌", "Track Deck")) {
                     select(fixed ? nil : deck)
-                    message = fixed ? "已恢复自动识别" : "已固定记牌套牌"
+                    message = fixed ? L("已恢复自动识别", "Auto-detection enabled") : L("已固定记牌套牌", "Deck pinned for tracking")
                 }
                 Spacer()
                 if !game && imported {
-                    Button { confirmRemoval = true } label: { Image(systemName: "trash") }.help("移除本地套牌")
-                        .alert("移除「\(deck.name)」？", isPresented: $confirmRemoval) {
-                            Button("移除", role: .destructive) {
+                    Button { confirmRemoval = true } label: { Image(systemName: "trash") }.help(L("移除本地套牌", "Remove local deck"))
+                        .alert(L("移除「\(deck.name)」？", "Remove “\(deck.name)”?"), isPresented: $confirmRemoval) {
+                            Button(L("移除", "Remove"), role: .destructive) {
                                 if manual == deck { select(nil) }
                                 library.remove(deck)
                                 selection = nil
-                                message = "已移除"
+                                message = L("已移除", "Removed")
                             }
-                            Button("取消", role: .cancel) {}
-                        } message: { Text("只移除本地导入的套牌，对战记录会保留。") }
+                            Button(L("取消", "Cancel"), role: .cancel) {}
+                        } message: { Text(L("只移除本地导入的套牌，对战记录会保留。", "This removes the imported deck from this Mac. Your match history will be kept.")) }
                 } else if !game {
-                    Button { library.add(deck); message = "已加入本地套牌" } label: { Image(systemName: "plus") }
-                        .help("加入本地套牌")
+                    Button { library.add(deck); message = L("已加入本地套牌", "Added to local decks") } label: { Image(systemName: "plus") }
+                        .help(L("加入本地套牌", "Add to local decks"))
                 }
             }.buttonStyle(.bordered)
             cardList(deck)
@@ -271,12 +278,12 @@ struct DeckLibraryView: View {
     private func content(_ deck: Deck, decks: [Deck], versions: [Deck]) -> some View {
         let family = library.versions(of: deck)
         return VStack(alignment: .leading, spacing: 12) {
-            Picker("套牌详情", selection: Binding(get: { section }, set: { page in
+            Picker(L("套牌详情", "Deck Details"), selection: Binding(get: { section }, set: { page in
                 selection = deck
                 section = page
                 if page == .library { combined = false }
             })) {
-                ForEach(Section.allCases, id: \.self) { page in Text(page.rawValue).tag(page) }
+                ForEach(Section.allCases, id: \.self) { page in Text(page.title).tag(page) }
             }.labelsHidden().pickerStyle(.segmented)
             switch section {
             case .library:
@@ -286,9 +293,9 @@ struct DeckLibraryView: View {
                              select: { selection = $0 }, hover: hover).id(deck.build)
             case .results, .cards:
                 if family.count > 1 {
-                    Picker("统计范围", selection: $combined) {
-                        Text("当前构筑").tag(false)
-                        Text("系列合计 · \(family.count) 个版本").tag(true)
+                    Picker(L("统计范围", "Show"), selection: $combined) {
+                        Text(L("当前构筑", "Current Version")).tag(false)
+                        Text(L("系列合计 · \(family.count) 个版本", "All \(family.count) Versions")).tag(true)
                     }.frame(maxWidth: 280)
                 }
                 let matches = history.deckResults.matches(for: combined ? family : [deck])
@@ -321,19 +328,20 @@ struct DeckLibraryView: View {
                 }
             } else {
                 VStack {
-                    Text(all.isEmpty ? "等待炉石写入套牌日志，也可以从剪贴板导入。" : "没有匹配的套牌")
+                    Text(all.isEmpty ? L("等待炉石写入套牌日志，也可以从剪贴板导入。", "Waiting for Hearthstone to log your decks. You can also import a deck from the clipboard.") : L("没有匹配的套牌", "No matching decks"))
                     if !versions.isEmpty {
-                        Button("浏览全部构筑与存档") { query = ""; section = .versions }
+                        Button(L("浏览全部构筑与存档", "Browse All Versions and Archives")) { query = ""; section = .versions }
                     }
                 }.foregroundStyle(Color.mist).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             HStack {
-                Text("游戏 \(library.game.count) 副  ·  导入 \(all.count - library.game.count) 副")
+                Text(L("游戏 \(library.game.count) 副  ·  导入 \(all.count - library.game.count) 副", "Synced \(library.game.count)  ·  Imported \(all.count - library.game.count)"))
                 Spacer()
-                Text("胜率仅统计胜负局" + (unmatched > 0 ? " · \(unmatched) 局缺少代码" : ""))
+                Text(L("胜率仅统计胜负局", "Win rate excludes draws and unknown results") + (unmatched > 0 ? L(" · \(unmatched) 局缺少代码", " · Missing deck codes in \(unmatched) \(unmatched == 1 ? "game" : "games")") : ""))
             }.font(.caption).foregroundStyle(Color.mist)
         }
         .padding(18)
+        .environment(\.locale, L10n.locale)
         .onChange(of: active?.build) { _ in combined = false }
     }
 }

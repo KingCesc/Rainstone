@@ -16,8 +16,9 @@ struct Deck: Hashable {
     var format: String { build.format }
 
     func matches(_ query: String, catalog: Catalog) -> Bool {
-        if query.isEmpty || name.localizedCaseInsensitiveContains(query) || format.contains(query)
-            || catalog.card(dbf: hero)?.playerClass.contains(query) == true { return true }
+        if query.isEmpty || name.localizedCaseInsensitiveContains(query)
+            || L10n.label(format).localizedCaseInsensitiveContains(query)
+            || L10n.label(catalog.card(dbf: hero)?.playerClass ?? "").localizedCaseInsensitiveContains(query) { return true }
         func contains(_ cards: [Int: Int]) -> Bool {
             cards.keys.contains { catalog.card(dbf: $0)?.name.localizedCaseInsensitiveContains(query) == true }
         }
@@ -104,7 +105,7 @@ struct Deck: Hashable {
             } else if var deck = Deck(code: line, name: name) {
                 if name.isEmpty {
                     let profession = catalog.card(dbf: deck.hero)?.playerClass ?? ""
-                    deck.name = "导入的\(profession)套牌"
+                    deck.name = L("导入的\(profession)套牌", profession.isEmpty ? "Imported Deck" : "Imported \(L10n.label(profession)) Deck")
                 }
                 return deck
             }

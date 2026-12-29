@@ -15,7 +15,7 @@ enum OpeningCard: String, Codable {
         switch self {
         case .kept: return "0"
         case .replacement: return "M"
-        case .coin: return "币"
+        case .coin: return L("币", "C")
         }
     }
 }
@@ -55,9 +55,12 @@ struct DiscoveryOption: Codable, Equatable {
 }
 
 struct Discovery: Equatable {
-    enum Timeline: String {
-        case undone = "已回溯"
-        case replacement = "回溯后"
+    enum Timeline {
+        case undone, replacement
+
+        var title: String {
+            self == .undone ? L("已回溯", "Undone") : L("回溯后", "Rewound")
+        }
     }
 
     let turn: Int
@@ -148,14 +151,14 @@ private struct PowerEntity {
     }
 
     func frogError(comparedTo card: Card) -> String? {
-        if let cost, cost != card.cost { return "费用 \(cost)，应为 \(card.cost)" }
-        if let attack, let expected = card.attack, attack != expected { return "攻击力 \(attack)，应为 \(expected)" }
-        if let health, let expected = card.health, health != expected { return "生命值 \(health)，应为 \(expected)" }
+        if let cost, cost != card.cost { return L("费用 \(cost)，应为 \(card.cost)", "Cost \(cost), expected \(card.cost)") }
+        if let attack, let expected = card.attack, attack != expected { return L("攻击力 \(attack)，应为 \(expected)", "Attack \(attack), expected \(expected)") }
+        if let health, let expected = card.health, health != expected { return L("生命值 \(health)，应为 \(expected)", "Health \(health), expected \(expected)") }
         switch changedDefinition {
         case nil, "tag=COST", "tag=ATK", "tag=HEALTH": return nil
-        case "tag=CARDNAME": return "卡名有误"
-        case "tag=CARD_ART", "tag=CARDART": return "插画有误"
-        default: return "卡面有误"
+        case "tag=CARDNAME": return L("卡名有误", "Wrong name")
+        case "tag=CARD_ART", "tag=CARDART": return L("插画有误", "Wrong art")
+        default: return L("卡面有误", "Wrong card details")
         }
     }
 
@@ -525,15 +528,18 @@ struct PowerGame {
             let creator = secret.creator.flatMap { catalog.card(id: $0) } ?? secret.creatorDBF.flatMap { catalog.card(dbf: $0) }
             let candidates = catalog.secretCandidates(known: known, profession: secret.cardClass, school: secret.school,
                                                       creator: creator, hero: hero, standard: standard)
-            let position = "第 \(index + 1) 个 · "
-            if let scope = candidates.scope { reasons.append(position + scope + " · 限定 \(candidates.hints.count) 种") }
+            let position = L("第 \(index + 1) 个 · ", "#\(index + 1) · ")
+            if let scope = candidates.scope {
+                reasons.append(position + scope + L(" · 限定 \(candidates.hints.count) 种", " · \(candidates.hints.count) possible"))
+            }
             for hint in candidates.hints {
-                all.insert(hint.name)
-                let base = hint.name.hasPrefix("强化") ? String(hint.name.dropFirst("强化".count)) : hint.name
+                let name = catalog.card(id: hint.id)?.ruleName ?? hint.name
+                all.insert(name)
+                let base = name.hasPrefix("强化") ? String(name.dropFirst("强化".count)) : name
                 if let tested = secret.excluded[base] {
-                    reasons.append(position + hint.name + " · T\(tested) " + hint.trigger + "未触发")
+                    reasons.append(position + hint.name + " · T\(tested) " + hint.trigger + L("未触发", " · no trigger"))
                 } else {
-                    remaining[hint.name] = hint
+                    remaining[name] = hint
                 }
             }
         }

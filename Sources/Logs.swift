@@ -52,7 +52,7 @@ struct TrackerState {
     var live: Match?
     var previous: Match?
     var decks = DeckLog()
-    var status = "正在读取日志"
+    var status = L("正在读取日志", "Reading logs")
     var account: BattleAccount?
 
     func scoped(to id: String?) -> TrackerState {
@@ -60,7 +60,7 @@ struct TrackerState {
         if id != account?.id {
             result.decks = DeckLog()
             result.live = nil
-            result.status = account == nil ? "等待识别账号" : "查看其他账号"
+            result.status = account == nil ? L("等待识别账号", "Waiting for account") : L("查看其他账号", "Viewing another account")
         }
         if previous?.game.account?.id != id { result.previous = nil }
         return result
@@ -125,7 +125,7 @@ final class LogMonitor {
             let folders = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
                 .filter { $0.lastPathComponent.hasPrefix("Hearthstone_") }
                 .sorted { $0.lastPathComponent > $1.lastPathComponent }
-            guard let current = folders.first else { return unavailable("等待炉石启动") }
+            guard let current = folders.first else { return unavailable(L("等待炉石启动", "Waiting for Hearthstone")) }
             let changed = session?.folder != current
             if changed {
                 session = Session(folder: current)
@@ -146,11 +146,11 @@ final class LogMonitor {
                     }
                 }
             }
-            state.status = session.decks.decks.isEmpty ? "等待套牌日志" : "等待对局"
-            if state.live != nil { state.status = "正在记牌" }
+            state.status = session.decks.decks.isEmpty ? L("等待套牌日志", "Waiting for deck logs") : L("等待对局", "Waiting for a game")
+            if state.live != nil { state.status = L("正在记牌", "Tracking") }
             return state
         } catch {
-            return unavailable("无法读取炉石日志")
+            return unavailable(L("无法读取炉石日志", "Cannot read Hearthstone logs"))
         }
     }
 }

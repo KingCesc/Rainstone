@@ -11,18 +11,18 @@ struct CardLibraryView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Text("卡牌库").font(.title2.bold())
-            Text("\(results.count) 张").font(.callout.monospacedDigit()).foregroundStyle(Color.jade)
+            Text(L("卡牌库", "Card Library")).font(.title2.bold())
+            Text(L10n.cardCount(results.count)).font(.callout.monospacedDigit()).foregroundStyle(Color.jade)
             Spacer()
-            picker("扩展包", $filter.series, catalog.series)
-                .labelsHidden().pickerStyle(.menu).fixedSize().help("按扩展包筛选")
+            picker(L("全部扩展包", "All sets"), $filter.series, catalog.series)
+                .labelsHidden().pickerStyle(.menu).fixedSize().help(L("按扩展包筛选", "Filter by set"))
             HStack {
                 Image(systemName: "magnifyingglass")
-                TextField("搜索卡名、效果、种族或 ID", text: $filter.query)
+                TextField(L("搜索卡名、效果、种族或 ID", "Search by name, text, minion type or ID"), text: $filter.query)
                     .textFieldStyle(.plain)
                 if !filter.query.isEmpty {
                     Button { filter.query = "" } label: { Image(systemName: "xmark.circle.fill") }
-                        .buttonStyle(.plain).accessibilityLabel("清空搜索")
+                        .buttonStyle(.plain).accessibilityLabel(L("清空搜索", "Clear search"))
                 }
             }
             .padding(9).frame(maxWidth: 340).foregroundStyle(Color.mist)
@@ -32,27 +32,28 @@ struct CardLibraryView: View {
 
     private func picker(_ title: String, _ selection: Binding<String>, _ values: [String]) -> some View {
         Picker(title, selection: selection) {
-            Text("全部" + title).tag("")
-            ForEach(values, id: \.self) { Text($0).tag($0) }
+            Text(title).tag("")
+            ForEach(values, id: \.self) { Text(L10n.label($0)).tag($0) }
         }
     }
 
     private var filters: some View {
         HStack(spacing: 8) {
-            Picker("范围", selection: $filter.scope) {
-                ForEach(CardFilter.Scope.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            Picker(L("范围", "Scope"), selection: $filter.scope) {
+                ForEach(CardFilter.Scope.allCases, id: \.self) { Text(L10n.label($0.rawValue)).tag($0) }
             }
-            picker("职业", $filter.profession, ["中立"] + Catalog.heroes)
-            Picker("费用", selection: $filter.cost) {
-                Text("全部费用").tag(nil as Int?)
+            picker(L("全部职业", "All classes"), $filter.profession, ["中立"] + Catalog.heroes)
+            Picker(L("费用", "Mana cost"), selection: $filter.cost) {
+                Text(L("全部费用", "All costs")).tag(nil as Int?)
                 ForEach(0...CardFilter.topCost, id: \.self) { cost in
-                    Text(cost == CardFilter.topCost ? "\(cost) 费及以上" : "\(cost) 费").tag(Optional(cost))
+                    Text(cost == CardFilter.topCost ? L("\(cost) 费及以上", "\(cost)+ Mana") : L("\(cost) 费", "\(cost) Mana")).tag(Optional(cost))
                 }
             }
-            picker("类型", $filter.type, ["随从", "法术", "武器", "地标", "英雄", "英雄技能"])
-            picker("稀有度", $filter.rarity, ["免费", "普通", "稀有", "史诗", "传说", "无稀有度"])
+            picker(L("全部类型", "All types"), $filter.type, ["随从", "法术", "武器", "地标", "英雄", "英雄技能"])
+            picker(L("全部稀有度", "All rarities"), $filter.rarity, ["免费", "普通", "稀有", "史诗", "传说", "无稀有度"])
+            let reset = L("重置搜索和筛选", "Reset search and filters")
             Button { filter = CardFilter() } label: { Image(systemName: "arrow.counterclockwise") }
-                .disabled(filter == CardFilter()).help("重置搜索和筛选").accessibilityLabel("重置搜索和筛选")
+                .disabled(filter == CardFilter()).help(reset).accessibilityLabel(reset)
         }.labelsHidden().pickerStyle(.menu).controlSize(.small)
     }
 
@@ -62,8 +63,8 @@ struct CardLibraryView: View {
             filters
             if results.isEmpty {
                 VStack(spacing: 12) {
-                    Text("没有匹配的卡牌").foregroundStyle(Color.mist)
-                    Button("重置搜索和筛选") { filter = CardFilter() }
+                    Text(L("没有匹配的卡牌", "No matching cards")).foregroundStyle(Color.mist)
+                    Button(L("重置搜索和筛选", "Reset search and filters")) { filter = CardFilter() }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
@@ -73,11 +74,11 @@ struct CardLibraryView: View {
                                 VStack(spacing: 4) {
                                     PoolCard(card: card, publicPool: true)
                                     HStack(spacing: 6) {
-                                        Text(card.series).lineLimit(1)
+                                        Text(L10n.label(card.series)).lineLimit(1)
                                         if let related = catalog.derivatives[card.id] {
                                             Label(String(related.count), systemImage: "square.stack")
                                                 .foregroundStyle(Color.jade).fixedSize()
-                                                .accessibilityLabel("\(related.count) 张衍生牌")
+                                                .accessibilityLabel(L("\(related.count) 张衍生牌", "Related cards (\(related.count))"))
                                         }
                                     }.font(.caption).foregroundStyle(Color.mist)
                                 }.contentShape(Rectangle())
@@ -113,7 +114,7 @@ struct LibraryCardDetail: View {
 
     private func variants(_ cards: [Card]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("衍生牌 (\(cards.count))").font(.headline).foregroundStyle(Color.jade)
+            Text(L("衍生牌 (\(cards.count))", "Related cards (\(cards.count))")).font(.headline).foregroundStyle(Color.jade)
             ScrollView {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                     ForEach(cards, id: \.id) { child in
@@ -134,7 +135,7 @@ struct LibraryCardDetail: View {
     var body: some View {
         let card = focused ?? primary
         let children = catalog.derivatives[primary.id] ?? []
-        let classes = catalog.pools.classes(card).joined(separator: " / ")
+        let classes = catalog.pools.classes(card).map(L10n.label).joined(separator: " / ")
         let durable = card.type == "武器" || card.type == "地标"
         return ZStack {
             Color.ink.opacity(0.92).onTapGesture(perform: close)
@@ -142,35 +143,39 @@ struct LibraryCardDetail: View {
                 HStack {
                     if focused != nil {
                         Button { focused = nil } label: {
-                            Label("返回主卡 · \(primary.name)", systemImage: "chevron.left")
+                            Label(L("返回主卡 · \(primary.name)", "Back to \(primary.name)"), systemImage: "chevron.left")
                         }.buttonStyle(.plain).foregroundStyle(Color.brass)
                     }
-                    Text(card.series).font(.headline).foregroundStyle(Color.jade)
+                    Text(L10n.label(card.series)).font(.headline).foregroundStyle(Color.jade)
                     Spacer()
                     Button(action: close) { Image(systemName: "xmark.circle.fill").font(.title2) }
-                        .buttonStyle(.plain).keyboardShortcut(.cancelAction).accessibilityLabel("关闭卡牌详情")
+                        .buttonStyle(.plain).keyboardShortcut(.cancelAction).accessibilityLabel(L("关闭卡牌详情", "Close card details"))
                 }
                 HStack(spacing: 18) {
                     PoolCard(card: card, publicPool: true).frame(maxWidth: 280).id(card.id)
                     VStack(alignment: .leading, spacing: 12) {
                         Text(card.name).font(.title2.bold())
-                        Text("\(classes) · \(card.type)" + (card.subtype.isEmpty ? "" : " · \(card.subtype)"))
+                        Text("\(classes) · \(L10n.label(card.type))" + (card.subtype.isEmpty ? "" : " · \(L10n.label(card.subtype))"))
                             .foregroundStyle(Color.mist)
                         HStack(spacing: 12) {
-                            Text("\(card.cost) 费").foregroundStyle(.cyan)
-                            if let attack = card.attack { Text("攻击 \(attack)") }
-                            if let health = card.health { Text("\(durable ? "耐久" : "生命") \(health)") }
+                            Text(L("\(card.cost) 费", "\(card.cost) Mana")).foregroundStyle(.cyan)
+                            if let attack = card.attack { Text(L("攻击 \(attack)", "\(attack) Attack")) }
+                            if let health = card.health {
+                                Text(durable ? L("耐久 \(health)", "\(health) Durability") : L("生命 \(health)", "\(health) Health"))
+                            }
                         }.font(.headline)
                         Divider()
                         if !card.text.isEmpty {
                             Text(card.text).font(.system(size: 15)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
                         }
-                        Text(card.rarityName + (card.collectible ? " · 可收集" : " · 不可收集")).foregroundStyle(Color.brass)
+                        Text(L10n.label(card.rarityName) + " · " + L10n.label(card.collectible ? "可收集" : "不可收集"))
+                            .foregroundStyle(Color.brass)
                         Text("\(card.id)  ·  DBF \(String(card.dbf))").font(.caption).foregroundStyle(Color.mist)
                         if catalog.pools.supports(card.id) {
-                            Button { openPool(card.id) } label: { Label("查看卡池", systemImage: "square.grid.2x2") }
+                            Button { openPool(card.id) } label: { Label(L("查看卡池", "View card pool"), systemImage: "square.grid.2x2") }
                         }
-                        Text("卡图可能为旧版，属性和效果以文字为准。").font(.caption).foregroundStyle(Color.mist)
+                        Text(L("卡图可能为旧版，属性和效果以文字为准。", "Card images may be outdated. Use the stats and text shown here."))
+                            .font(.caption).foregroundStyle(Color.mist)
                     }
                     .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                     if !children.isEmpty {

@@ -71,7 +71,8 @@ final class CardPreview {
             let derivatives = showLinks ? catalog?.derivatives[card.id]?.map(\.name) ?? [] : []
             let matches = targets.map { group in
                 let names = group.ids.compactMap { catalog?.card(id: $0)?.name }.sorted()
-                return "\(group.label)（\(names.count) 种）" + names.joined(separator: "、")
+                let label = L10n.poolLabel(group.label)
+                return L("\(label)（\(names.count) 种）", "\(label) (\(names.count)) ") + names.joined(separator: L("、", ", "))
             }
             panel.render(CardTip(card: card, related: related, hand: hand, examples: examples,
                                  derivatives: derivatives, matches: matches))

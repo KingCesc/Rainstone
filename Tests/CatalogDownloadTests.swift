@@ -49,6 +49,11 @@ let testCatalogURL = baseCatalogDirectory.appendingPathComponent("full/cards.tsv
     let offline = CatalogDownload(directory: testCatalogDirectory) { _ in throw URLError(.notConnectedToInternet) }
     let cached = try await offline.load { _ in preconditionFailure("完整缓存无需先显示标准") }
     precondition(cached.card(id: "CS2_029") != nil)
+    let rows = try String(contentsOf: testCatalogURL, encoding: .utf8).split(separator: "\n")
+    let legacy = rows.map { $0.split(separator: "\t", omittingEmptySubsequences: false).prefix(Card.baseFieldCount).joined(separator: "\t") }
+    try (legacy.joined(separator: "\n") + "\n").write(to: testCatalogURL, atomically: true, encoding: .utf8)
+    let legacyCatalog = try await offline.load { _ in preconditionFailure("旧版完整缓存应可继续离线使用") }
+    precondition(legacyCatalog.card(id: "CS2_029")?.name == "火球术")
     try Data().write(to: testCatalogURL)
     var recovered = false
     do {

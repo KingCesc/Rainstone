@@ -1,12 +1,18 @@
 import SwiftUI
 
-enum DashboardPage: String, CaseIterable {
-    case match = "正在对战"
-    case history = "对战历史"
-    case decks = "套牌管理"
-    case cards = "卡牌库"
-    case settings = "设置"
-    case about = "关于"
+enum DashboardPage: CaseIterable {
+    case match, history, decks, cards, settings, about
+
+    var title: String {
+        switch self {
+        case .match: return L("正在对战", "Live Match")
+        case .history: return L("对战历史", "Match History")
+        case .decks: return L("套牌管理", "Decks")
+        case .cards: return L("卡牌库", "Card Library")
+        case .settings: return L("设置", "Settings")
+        case .about: return L("关于", "About")
+        }
+    }
 
     var icon: String {
         switch self {
@@ -68,12 +74,12 @@ private struct HeroHeader: View {
                 .overlay(Circle().strokeBorder(accent.gradient, lineWidth: 2))
                 .padding(4).overlay(Circle().strokeBorder(accent.opacity(0.4)))
             VStack(spacing: 7) {
-                Text(hero?.playerClass ?? "\(side)英雄")
+                Text(hero.map { L10n.label($0.playerClass) } ?? L("\(side)英雄", "\(side) hero"))
                     .font(.system(size: 12, weight: .semibold)).foregroundStyle(accent)
-                Text(hero?.name ?? "未知英雄")
+                Text(hero?.name ?? L("未知英雄", "Unknown hero"))
                     .font(.system(size: compact ? 15 : 22, weight: .bold))
                     .foregroundStyle(.white).shadow(color: .black, radius: 3)
-                    .help(hero?.name ?? "未知英雄")
+                    .help(hero?.name ?? L("未知英雄", "Unknown hero"))
             }
         }
         .padding(.horizontal, 10).padding(.bottom, horizontal ? 0 : 18)
@@ -93,6 +99,24 @@ private struct HeroHeader: View {
     }
 }
 
+private struct LanguagePicker: View {
+    @DashboardState private var language = AppLanguage.selected
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Picker(L("语言 / Language", "Language / 语言"), selection: $language) {
+                Text("简体中文").tag(AppLanguage.chinese)
+                Text("English").tag(AppLanguage.english)
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: language) { AppLanguage.selected = $0 }
+            Text(L("退出雨石（⌘Q）并重新打开后生效，适用于所有账号。",
+                   "Quit Rainstone (⌘Q) and reopen it to apply the language to all accounts."))
+                .font(.callout).foregroundStyle(Color.mist)
+        }
+    }
+}
+
 struct CatalogProgress: View {
     let standardReady: Bool
     let failure: String?
@@ -102,15 +126,16 @@ struct CatalogProgress: View {
         VStack(spacing: 10) {
             if let failure {
                 Image(systemName: "exclamationmark.triangle").foregroundStyle(Color.brass)
-                Text(standardReady ? "狂野和卡池未就绪" : "无法载入标准卡牌")
+                Text(standardReady ? L("狂野和卡池未就绪", "Wild cards and pools unavailable") : L("无法载入标准卡牌", "Unable to load cards"))
                 Text(failure).font(.caption).foregroundStyle(Color.mist)
                     .lineLimit(3).help(failure)
-                Button("重试", action: retry)
+                Button(L("重试", "Retry"), action: retry)
+                if !standardReady { LanguagePicker().fixedSize() }
             } else {
                 ProgressView().controlSize(.small)
-                Text(standardReady ? "正在补齐狂野和卡池" : "正在载入卡牌库")
+                Text(standardReady ? L("正在补齐狂野和卡池", "Loading Wild cards and pools") : L("正在载入卡牌库", "Loading card library"))
                 if !standardReady {
-                    Text("首次启动会从 HearthstoneJSON 下载数据，优先载入标准卡牌。")
+                    Text(L("首次启动会从 HearthstoneJSON 下载数据，优先载入标准卡牌。", "Rainstone downloads the full bilingual catalog from HearthstoneJSON on first use."))
                         .foregroundStyle(Color.mist)
                 }
             }
@@ -174,8 +199,8 @@ struct Dashboard: View {
         let active = accounts.first { $0.id == activeID }
         return Menu {
             Button { viewAccount(nil) } label: {
-                if following { Label("自动跟随战网", systemImage: "checkmark") }
-                else { Text("自动跟随战网") }
+                if following { Label(L("自动跟随战网", "Follow Battle.net"), systemImage: "checkmark") }
+                else { Text(L("自动跟随战网", "Follow Battle.net")) }
             }
             Divider()
             ForEach(accounts) { account in
@@ -185,12 +210,12 @@ struct Dashboard: View {
                 }
             }
         } label: {
-            Label(active?.title ?? "等待识别账号", systemImage: "person.crop.circle")
+            Label(active?.title ?? L("等待识别账号", "No account"), systemImage: "person.crop.circle")
                 .lineLimit(1).minimumScaleFactor(0.8)
         }
         .menuStyle(.borderlessButton)
         .disabled(accounts.isEmpty)
-        .help("切换\(trackerName)中的账号档案。新对局开始后自动跟随游戏。")
+        .help(L("切换\(trackerName)中的账号档案。新对局开始后自动跟随游戏。", "Switch profiles in \(trackerName). A new match switches back to the active game account."))
     }
 
     private var sidebar: some View {
@@ -206,7 +231,8 @@ struct Dashboard: View {
                 Button { navigate(item) } label: {
                     HStack(spacing: 9) {
                         Image(systemName: item.icon).font(.system(size: 15)).frame(width: 19)
-                        Text(item.rawValue).font(.system(size: 14, weight: selected ? .semibold : .regular))
+                        Text(item.title).font(.system(size: 14, weight: selected ? .semibold : .regular))
+                            .lineLimit(1).minimumScaleFactor(0.9)
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 10).frame(height: 38)
@@ -231,21 +257,21 @@ struct Dashboard: View {
 
     private var deckMenu: some View {
         Menu {
-            Button("自动识别") { select(nil) }
+            Button(L("自动识别", "Auto-detect")) { select(nil) }
             Divider()
             let decks = library.decks
             ForEach(decks.indices, id: \.self) { i in
                 let deck = decks[i]
-                Button("\(deck.name) · \(deck.format)") { select(deck) }
+                Button("\(deck.name) · \(L10n.label(deck.format))") { select(deck) }
             }
         } label: {
-            Label(manual?.name ?? "自动识别套牌", systemImage: "rectangle.stack").lineLimit(1)
+            Label(manual?.name ?? L("自动识别套牌", "Auto-detect deck"), systemImage: "rectangle.stack").lineLimit(1)
         }.menuStyle(.borderlessButton).frame(width: 160)
     }
 
     private var overlayButton: some View {
         let visible = board.live ? enabled : preview
-        let title = board.live ? (enabled ? "隐藏浮窗" : "显示浮窗") : (preview ? "结束预览" : "预览浮窗")
+        let title = board.live ? (enabled ? L("隐藏浮窗", "Hide overlays") : L("显示浮窗", "Show overlays")) : (preview ? L("结束预览", "End preview") : L("预览浮窗", "Preview overlays"))
         return Button(action: toggle) {
             Label(title, systemImage: visible ? "eye.slash" : "eye")
                 .font(.system(size: 12, weight: .semibold))
@@ -266,20 +292,20 @@ struct Dashboard: View {
     }
 
     private func playerInfo(friendly: Bool, compact: Bool, height: CGFloat) -> some View {
-        let side = friendly ? "我方" : "对手"
+        let side = friendly ? L("我方", "Your") : L("对手", "Opponent’s")
         let accent = friendly ? Color.jade : Color.brass
         let id = friendly ? board.friendlyHeroID : board.opponentHeroID
         let hero = id.flatMap { catalog.card(id: $0) }
-        let name = (friendly ? board.friendly : board.opponent).playerName ?? "未知"
-        let rank = (friendly ? board.friendlyRank : board.opponentRank) ?? "未知"
+        let name = (friendly ? board.friendly : board.opponent).playerName ?? L("未知", "Unknown")
+        let rank = (friendly ? board.friendlyRank : board.opponentRank) ?? L("未知", "Unknown")
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         let layout = compact ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 0))
         return layout {
             HeroHeader(hero: hero, side: side, accent: accent, compact: compact, height: height).id(id)
             VStack(spacing: 0) {
-                playerField("\(side)名称", icon: "person.fill", value: name, accent: accent, compact: compact)
+                playerField(L("\(side)名称", "\(side) name"), icon: "person.fill", value: name, accent: accent, compact: compact)
                 if !compact { Divider().padding(.horizontal, 18) }
-                playerField("\(side)段位", icon: "medal.fill", value: rank, accent: accent, compact: compact)
+                playerField(L("\(side)段位", "\(side) rank"), icon: "medal.fill", value: rank, accent: accent, compact: compact)
             }
         }
         .lineLimit(1).minimumScaleFactor(0.75)
@@ -319,7 +345,7 @@ struct Dashboard: View {
             }
             VStack(spacing: spacing) {
                 HStack {
-                    Text(board.live ? "正在对战" : "对局预览").font(.title2.bold())
+                    Text(board.live ? DashboardPage.match.title : L("对局预览", "Match Preview")).font(.title2.bold())
                     Spacer()
                     Label(board.caption, systemImage: board.live ? "gamecontroller" : "clock.arrow.circlepath")
                         .foregroundStyle(Color.mist).font(.system(size: 12, weight: .medium))
@@ -342,11 +368,11 @@ struct Dashboard: View {
                     HStack {
                         deckMenu
                         Spacer()
-                        Button("查看卡池") { command(true, .pool(board.poolContext.source)) }.buttonStyle(.bordered)
-                        Button(graveyard ? "返回牌表" : "查看坟场", action: toggleGraveyard).buttonStyle(.bordered)
+                        Button(L("查看卡池", "Card pools")) { command(true, .pool(board.poolContext.source)) }.buttonStyle(.bordered)
+                        Button(graveyard ? L("返回牌表", "Back to deck") : L("查看坟场", "Graveyard"), action: toggleGraveyard).buttonStyle(.bordered)
                         overlayButton
                     }
-                    Text(manual == nil ? "右键看卡池，按住 ⌥ 看坟场。0 表示起手保留，M 表示换入，金色「币」表示开局幸运币，其他数字表示入手回合。" : "已固定套牌。右键卡牌查看卡池，换套牌时请切回「自动识别」。")
+                    Text(manual == nil ? L("右键看卡池，按住 ⌥ 看坟场。0 表示起手保留，M 表示换入，金色「币」表示开局幸运币，其他数字表示入手回合。", "Right-click for pools. Hold ⌥ for the graveyard. 0 = kept, M = mulligan, gold C = The Coin. Other numbers show the turn acquired.") : L("已固定套牌。右键卡牌查看卡池，换套牌时请切回「自动识别」。", "Deck pinned. Right-click a card for its pool. Switch back to Auto-detect when changing decks."))
                         .font(.system(size: 11)).foregroundStyle(Color.mist)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -355,7 +381,7 @@ struct Dashboard: View {
     }
 
     private func lock(_ friendly: Bool) -> some View {
-        let label = friendly ? "锁定我方浮窗" : "锁定对手浮窗"
+        let label = friendly ? L("锁定我方浮窗", "Lock your overlay") : L("锁定对手浮窗", "Lock opponent overlay")
         let locked = friendly ? right.locked : left.locked
         return HStack {
             Text(label)
@@ -389,18 +415,18 @@ struct Dashboard: View {
     }
 
     private var appearance: some View {
-        section("浮窗外观", "macwindow") {
+        section(L("浮窗外观", "Overlay appearance"), "macwindow") {
             HStack {
-                Text("卡牌高度")
+                Text(L("卡牌高度", "Row height"))
                 Spacer()
-                Picker("卡牌高度", selection: Binding(get: { right.rowSize }, set: { command(true, .rowSize($0)) })) {
+                Picker(L("卡牌高度", "Row height"), selection: Binding(get: { right.rowSize }, set: { command(true, .rowSize($0)) })) {
                     ForEach(CardRowSize.allCases, id: \.self) { size in
                         Text(size.title).tag(size)
                     }
                 }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: Self.panelWidth)
             }
             HStack(spacing: 12) {
-                Text("不透明度")
+                Text(L("不透明度", "Opacity"))
                 Slider(value: Binding(get: { options.opacity }, set: { value in
                     var updated = options
                     updated.opacity = value
@@ -411,19 +437,19 @@ struct Dashboard: View {
             Divider()
             lock(true)
             lock(false)
-            Text("锁定后仅解锁按钮接收点击，卡牌悬停和右键卡池停用。")
+            Text(L("锁定后仅解锁按钮接收点击，卡牌悬停和右键卡池停用。", "Only the unlock button responds while locked. Hover previews and right-click pools are disabled."))
                 .font(.callout).foregroundStyle(Color.mist)
             Divider()
             HStack {
-                Text("组件位置")
+                Text(L("组件位置", "Positions"))
                 Spacer()
-                Button("重置位置") {
+                Button(L("重置位置", "Reset positions")) {
                     var updated = options
                     updated.positions.removeAll()
                     command(true, .options(updated))
                 }.disabled(options.positions.isEmpty)
             }
-            Text("拖动记牌器顶部的九点图标可移动牌表。预览浮窗时，按住 ⇧ 拖动计时器或场攻。位置随账号保存。")
+            Text(L("拖动记牌器顶部的九点图标可移动牌表。预览浮窗时，按住 ⇧ 拖动计时器或场攻。位置随账号保存。", "Drag the nine dots at the top to move a deck list. In preview, hold ⇧ and drag the timer or attack totals. Positions are saved per account."))
                 .font(.callout).foregroundStyle(Color.mist).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -432,65 +458,68 @@ struct Dashboard: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
-                    Text("设置").font(.title2.bold())
+                    Text(DashboardPage.settings.title).font(.title2.bold())
                     Spacer()
                     overlayButton
                 }
                 HStack(alignment: .top, spacing: 16) {
                     VStack(spacing: 16) {
-                        section("战网账号", "person.crop.circle") {
+                        LanguagePicker()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(17).background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
+                        section(L("战网账号", "Battle.net account"), "person.crop.circle") {
                             HStack {
-                                Text(following ? "自动跟随" : "手动查看")
+                                Text(following ? L("自动跟随", "Automatic") : L("手动查看", "Manual"))
                                 Spacer()
                                 accountMenu.frame(maxWidth: 180)
                             }
-                            Text("新对局开始时自动识别战网账号。偏好、套牌和对战记录按账号分开保存。")
+                            Text(L("新对局开始时自动识别战网账号。偏好、套牌和对战记录按账号分开保存。", "Rainstone detects the active account when a match starts. Overlay settings, decks and history are saved per account."))
                                 .font(.callout).foregroundStyle(Color.mist)
                         }
-                        section("套牌识别", "rectangle.stack") {
+                        section(L("套牌识别", "Deck detection"), "rectangle.stack") {
                             HStack {
-                                Text("我方套牌")
+                                Text(L("我方套牌", "Your deck"))
                                 Spacer()
                                 deckMenu
                             }
-                            Text(manual == nil ? "根据炉石对战日志自动选择套牌。" : "手动选择将在切回自动识别或退出记牌器时失效。")
+                            Text(manual == nil ? L("根据炉石对战日志自动选择套牌。", "Automatically select your deck from Hearthstone logs.") : L("手动选择将在切回自动识别或退出记牌器时失效。", "Your selection lasts until you switch back to Auto-detect or quit Rainstone."))
                                 .font(.callout).foregroundStyle(Color.mist)
                         }
                         appearance
                     }
                     VStack(spacing: 16) {
-                        section("显示组件", "square.grid.2x2") {
+                        section(L("显示组件", "Overlay elements"), "square.grid.2x2") {
                             HStack {
                                 VStack(alignment: .leading, spacing: 12) {
-                                    setting(.friendly, "我方记牌器")
-                                    setting(.markers, "对手手牌标记")
-                                    setting(.timer, "回合计时")
-                                    setting(.effects, "效果与进度")
+                                    setting(.friendly, L("我方记牌器", "Your deck"))
+                                    setting(.markers, L("对手手牌标记", "Hand markers"))
+                                    setting(.timer, L("回合计时", "Turn timer"))
+                                    setting(.effects, L("效果与进度", "Effects & progress"))
                                 }
                                 Divider().padding(.horizontal, 8)
                                 VStack(alignment: .leading, spacing: 12) {
-                                    setting(.opponent, "对手记牌器")
-                                    setting(.secrets, "奥秘与排除依据")
-                                    setting(.attack, "双方场攻")
-                                    setting(.resources, "资源与疲劳")
+                                    setting(.opponent, L("对手记牌器", "Opponent"))
+                                    setting(.secrets, L("奥秘与排除依据", "Secret clues"))
+                                    setting(.attack, L("双方场攻", "Board attack"))
+                                    setting(.resources, L("资源与疲劳", "Resources & fatigue"))
                                 }
                             }
-                            setting(.opponentDetails, "对手已公开牌和已知手牌")
+                            setting(.opponentDetails, L("对手已公开牌和已知手牌", "Opponent’s revealed cards and known hand"))
                         }
-                        section("对局辅助", "gamecontroller") {
-                            setting(.handOrder, "按实际牌位展开我方手牌")
-                            setting(.entryOrder, "随从入场序号")
-                            setting(.links, "悬停查看衍生牌和关联高亮")
-                            setting(.matchup, "当前构筑对该职业的战绩")
-                            setting(.turnAlert, "切出炉石后，轮到我时在 Dock 提醒")
+                        section(L("对局辅助", "Match assistance"), "gamecontroller") {
+                            setting(.handOrder, L("按实际牌位展开我方手牌", "Show cards in hand position order"))
+                            setting(.entryOrder, L("随从入场序号", "Minion play order"))
+                            setting(.links, L("悬停查看衍生牌和关联高亮", "Preview and highlight related cards on hover"))
+                            setting(.matchup, L("当前构筑对该职业的战绩", "Deck record against this class"))
+                            setting(.turnAlert, L("切出炉石后，轮到我时在 Dock 提醒", "Notify me in the Dock when it’s my turn and Hearthstone is in the background"))
                             Divider()
                             HStack {
-                                Text("蛙生提示")
+                                Text(L("蛙生提示", "Watfin hints"))
                                 Spacer()
-                                Toggle("蛙生提示", isOn: Binding(get: { frogHints }, set: { command(true, .frogHints($0)) }))
+                                Toggle(L("蛙生提示", "Watfin hints"), isOn: Binding(get: { frogHints }, set: { command(true, .frogHints($0)) }))
                                     .labelsHidden().toggleStyle(.switch).tint(Color.jade)
                             }
-                            Text("我方使用蛙生时，在可疑牌上方和发现列表提示卡面错误。")
+                            Text(L("我方使用蛙生时，在可疑牌上方和发现列表提示卡面错误。", "When you play Watfin, highlight errors above the suspicious card and in the Discover list."))
                                 .font(.callout).foregroundStyle(Color.mist)
                         }
                     }
@@ -508,19 +537,19 @@ struct Dashboard: View {
                         Image(nsImage: icon).resizable().frame(width: Self.aboutIconSize, height: Self.aboutIconSize)
                     }
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("关于\(trackerName)").font(.title.bold())
+                        Text(L("关于\(trackerName)", "About \(trackerName)")).font(.title.bold())
                         if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
                            let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String {
-                            Text("版本 \(version)（构建 \(build)） · 卡表 \(String(catalog.version))").foregroundStyle(Color.mist)
+                            Text(L("版本 \(version)（构建 \(build)） · 卡表 \(String(catalog.version))", "Version \(version) (build \(build)) · Catalog \(String(catalog.version))")).foregroundStyle(Color.mist)
                             if !updateStatus.isEmpty {
                                 Text(updateStatus).font(.caption).foregroundStyle(Color.brass)
                             }
                         }
-                        Text("© 2026 KingCesc 及贡献者").font(.callout).foregroundStyle(Color.mist)
+                        Text(L("© 2026 KingCesc 及贡献者", "© 2026 KingCesc and contributors")).font(.callout).foregroundStyle(Color.mist)
                     }
                 }
-                section("项目与联系", "link") {
-                    Text("我想在 Mac 上用 Firestone 记牌和复盘，当时没找到它的 macOS 版。\n于是我参考了它的对局浮窗和手牌标记，用 SwiftUI 和 AppKit 做了雨石。")
+                section(L("项目与联系", "Project and contact"), "link") {
+                    Text(L("我想在 Mac 上用 Firestone 记牌和复盘，当时没找到它的 macOS 版。\n于是我参考了它的对局浮窗和手牌标记，用 SwiftUI 和 AppKit 做了雨石。", "I wanted to track decks and review matches on my Mac, but I couldn’t find a macOS version of Firestone. I built Rainstone with SwiftUI and AppKit, inspired by Firestone’s overlays and hand markers."))
                         .lineSpacing(3)
                     Divider()
                     Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 12) {
@@ -529,26 +558,26 @@ struct Dashboard: View {
                             Link("KingCesc/Rainstone", destination: Self.repository).foregroundStyle(Color.jade)
                         }
                         GridRow {
-                            Text("联系邮箱")
+                            Text(L("联系邮箱", "Email"))
                             Link(Self.email, destination: URL(string: "mailto:\(Self.email)")!).foregroundStyle(Color.jade)
                         }
                         if let license = Bundle.main.url(forResource: "LICENSE", withExtension: "txt") {
                             GridRow {
-                                Text("开源许可")
+                                Text(L("开源许可", "License"))
                                 Link("GPL-3.0-only", destination: license).foregroundStyle(Color.jade)
                             }
                         }
                     }
                     Divider()
-                    Text("雨石的原创代码允许商用、修改和再发布。分发衍生程序时须按 GPL 第 3 版提供对应源码。")
+                    Text(L("雨石的原创代码允许商用、修改和再发布。分发衍生程序时须按 GPL 第 3 版提供对应源码。", "You may use Rainstone’s original code commercially, modify it and redistribute it. When distributing derivative works, provide the corresponding source as required by GPL version 3."))
                         .foregroundStyle(Color.mist)
                 }
-                section("免责声明", "exclamationmark.shield") {
-                    Text("软件按现状提供，不保证统计、提示或回放准确，也不保证账号安全。")
+                section(L("免责声明", "Disclaimer"), "exclamationmark.shield") {
+                    Text(L("软件按现状提供，不保证统计、提示或回放准确，也不保证账号安全。", "This software is provided as is, with no guarantee of accurate statistics, hints, replays or account safety."))
                         .fontWeight(.semibold).foregroundStyle(Color.brass)
-                    Text("雨石读取本地对局日志。使用未经授权的工具可能导致账号受限。使用前请核对所在地区的游戏协议和赛事规则。")
-                    Text("除法律另有规定或另有书面约定外，作者和版权人不承担因使用或无法使用本软件而产生的损失。")
-                    Text("雨石与 Firestone、暴雪、网易无隶属或合作关系。开源许可不涵盖第三方商标、卡牌文字和美术素材。")
+                    Text(L("雨石读取本地对局日志。使用未经授权的工具可能导致账号受限。使用前请核对所在地区的游戏协议和赛事规则。", "Rainstone reads local game logs. Unauthorized tools may lead to account restrictions. Check the game terms and tournament rules for your region before use."))
+                    Text(L("除法律另有规定或另有书面约定外，作者和版权人不承担因使用或无法使用本软件而产生的损失。", "Unless required by law or agreed in writing, the authors and copyright holders are not liable for losses arising from the use of this software or the inability to use it."))
+                    Text(L("雨石与 Firestone、暴雪、网易无隶属或合作关系。开源许可不涵盖第三方商标、卡牌文字和美术素材。", "Rainstone is independent of Firestone, Blizzard and NetEase. The open-source license does not cover third-party trademarks, card text or artwork."))
                         .foregroundStyle(Color.mist)
                 }
             }
@@ -580,5 +609,6 @@ struct Dashboard: View {
         .background(LinearGradient(colors: [Color(red: 0.14, green: 0.15, blue: 0.19), Color.ink],
                                    startPoint: .topLeading, endPoint: .bottomTrailing))
         .environment(\.colorScheme, .dark)
+        .environment(\.locale, L10n.locale)
     }
 }

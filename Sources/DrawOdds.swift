@@ -21,11 +21,11 @@ struct DrawOdds {
             return row.count > 0 ? row : nil
         }
         randomCount = rest.reduce(0) { $0 + $1.count }
-        if side.code == nil { unavailable = "未识别套牌" }
-        else if !side.unrevealedShuffles.isEmpty { unavailable = "洗入牌未全部公开" }
+        if side.code == nil { unavailable = L("未识别套牌", "No deck detected") }
+        else if !side.unrevealedShuffles.isEmpty { unavailable = L("洗入牌未全部公开", "Unknown shuffles") }
         else if side.warning != nil || randomCount + placed.values.reduce(0, +) != total {
-            unavailable = "牌库数量不符"
-        } else if total == 0 { unavailable = "牌库已空" }
+            unavailable = L("牌库数量不符", "Deck size mismatch")
+        } else if total == 0 { unavailable = L("牌库已空", "Empty deck") }
         else { unavailable = nil }
     }
 

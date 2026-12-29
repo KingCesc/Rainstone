@@ -1,0 +1,101 @@
+<img src="Resources/Rainstone.png" width="104" alt="Rainstone icon">
+
+# Rainstone · 雨石
+
+[简体中文](README.md) · **English**
+
+Rainstone is an unofficial Hearthstone deck tracker for Constructed games on macOS 13 and later. It reads local game logs to power in-game overlays, deck management, card search and replays.
+
+## Changing the language
+
+On first launch, Rainstone chooses English or Simplified Chinese based on your preferred languages in macOS. Open **Settings / 设置** (⌘,), find **Language / 语言** and select **English** or **简体中文**. Quit Rainstone with ⌘Q and reopen it. The setting applies to all accounts.
+
+The interface, card names, rules text, search and card images use the selected language. Account and deck names stay as written. English requires the full bilingual card catalog. If you have only an older Chinese catalog or no catalog yet, connect to the internet for the initial download.
+
+The language setting is available starting with v2.13.0. If you have an earlier version, [download the latest release](#getting-started) or [build from source](#building-from-source).
+
+## Features
+
+The linked installation and user guides are in Chinese.
+
+| Feature | What you can do |
+| --- | --- |
+| [In-game overlays](docs/usage.md#对局提示) | Track your remaining deck, draw odds, attack on board and turn timer. See where your opponent’s cards came from based on public actions, which Secrets are possible and why others were ruled out. |
+| [Decks](docs/usage.md#套牌管理) | Sync decks from the game or paste a deck code. Compare versions and check win rates by opposing class and whether you went first or second. |
+| [Match history and replays](docs/usage.md#对战历史与回放) | Filter games by opponent, deck, date or result. Click **Replay** to step through each play and see the board at that point. |
+| [Card library and pools](docs/usage.md#卡牌库) | Search by name, rules text, set and other filters. Inspect card details and browse possible outcomes for supported Discover and random effects. |
+| [Accounts and settings](docs/usage.md#账号与设置) | View decks and results separately for each account. Preview overlays, move them, adjust opacity and choose what to display. |
+
+### Screenshots
+
+Match history opens as a list. Green rows indicate wins and red rows indicate losses. The screenshot uses simulated games.
+
+![Match history with a Replay button on the right of each row](docs/images/history-en.png)
+
+<details>
+<summary>Show language and overlay settings</summary>
+
+![Language selector, overlay components, opacity and preview](docs/images/settings-en.png)
+
+</details>
+
+## Why I built Rainstone
+
+I wanted to use [Firestone](https://www.firestoneapp.com/) to track decks and review games on my Mac, but I couldn’t find a macOS version at the time. I built Rainstone with SwiftUI and AppKit, drawing inspiration from Firestone’s overlays and hand markers. Thanks to the Firestone team for publishing their [feature guide](https://github.com/Zero-to-Heroes/firestone/wiki/Firestone-features).
+
+Rainstone is an independent project with no affiliation or partnership with Firestone, Blizzard or NetEase.
+
+[GPL-3.0-only](LICENSE) permits commercial use, modification and redistribution. When distributing derivative works covered by the GPL, use the same license and provide the corresponding source code as required.
+
+## Getting started
+
+> **Read before downloading.** Rainstone reads local game logs and stores replays on your Mac. Replays may contain player names and account identifiers. Rainstone contacts third-party services to download card data and images. Using unauthorized tools may result in account restrictions. Check the game terms for your region and any applicable tournament rules before use.
+>
+> This software is provided as is, with no guarantee of accurate statistics, complete data or account safety. Unless required by law or agreed to in writing, the authors and copyright holders are not liable for losses arising from the use of this software or the inability to use it. The open-source license does not cover third-party game content or trademarks. See [sections 15–17 of the license](LICENSE), the [privacy notice](PRIVACY.md) and [risks related to the game and its assets](docs/legal.md).
+
+**[Download the latest Rainstone release](https://github.com/KingCesc/Rainstone/releases/latest/download/Rainstone-macOS.zip)** · [All releases and SHA-256 checksums](https://github.com/KingCesc/Rainstone/releases)
+
+The same download works on Apple silicon and Intel Macs running macOS 13 or later. Unzip the archive and drag `Rainstone.app` into `~/Applications/`. If the repository is private, sign in to a GitHub account with access before downloading. The app uses an ad hoc signature and has not been notarized by Apple. Read the [installation and permissions guide](docs/installation.md#下载安装包) before opening it.
+
+Rainstone downloads card data on first launch. In Chinese, Standard cards become available first. In English, the app waits for the full catalog. Rainstone checks for new card data at startup and every six hours while running. Balance changes and new cards typically appear without an app update. Open **About** in the sidebar to check the current catalog version.
+
+- The [installation guide](docs/installation.md) covers prerequisites, building from source, game log settings, installation checks, upgrades and removal.
+- The [user guide](docs/usage.md) covers the first preview, overlays, decks, the card library, replays, accounts and troubleshooting.
+
+## Project resources
+
+The following project documents are in Chinese.
+
+[Risk assessment](docs/legal.md) · [Feedback and contributions](CONTRIBUTING.md) · [Reporting security issues](SECURITY.md) · [Privacy](PRIVACY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+[Feature list and regression checks](docs/features.md) · [Firestone comparison and roadmap](docs/firestone-roadmap.md) · [ADR-0001 on local log tracking](docs/adr/0001-local-log-tracking.md) · [ADR-0002 on replays and statistics](docs/adr/0002-replay-statistics.md)
+
+Design references for the in-game panels include [Firestone’s official screenshots](https://github.com/Zero-to-Heroes/firestone/wiki/Firestone-features#in-game-deck-tracker-and-overlays), a [Bilibili demo](https://www.bilibili.com/video/BV1Nm421E74Q/?t=12) and the [opponent hand layout](https://github.com/Zero-to-Heroes/firestone/tree/master/libs/legacy/feature-shell/src/lib/js/components/overlays/opponenthand).
+
+## Building from source
+
+With Apple’s Command Line Tools installed, run the following command from the project directory on macOS. The build works offline.
+
+```sh
+make app APP="$(mktemp -d)/Rainstone.app"
+```
+
+This creates the app in a temporary directory. To install it in `~/Applications/` and launch it, quit any running copy of Rainstone and run `make run`. See the [source installation guide](docs/installation.md#从源码安装) for details.
+
+Neither the source archive nor the app includes a card catalog, raw game data or card images. On first launch, Rainstone downloads data from [HearthstoneJSON](https://hearthstonejson.com/docs/cards.html). The full catalog contains English and Chinese card details, Standard and Wild cards, links to related cards and card pools. Once cached, the catalog works offline. Card images load on demand.
+
+Run `make test` to run the test suite. The first run downloads a pinned version of the raw data into `.build/data/`, separate from the app’s cache.
+
+Deck decoding follows the [HearthSim deckstring specification](https://hearthsim.info/docs/deckstrings/). Sideboards are excluded from the main deck list. When introducing new mechanics or updating formats, check the [current Standard sets](https://hearthstone.blizzard.com/en-us/expansions-adventures). Update the [catalog builder](Sources/CatalogBuilder.swift), [Discover and random generation rules](Sources/DiscoveryRules.swift) and the Assemble and game-specific rules in `Sources/CardPools.swift` as needed.
+
+## Packaging and releases
+
+Run `make package` locally to create the universal archive `.build/Rainstone-macOS.zip` and its `.sha256` checksum file. Maintainers can also run **macOS 安装包** manually in GitHub Actions to test a build.
+
+For a release, update the version and build number in `Resources/Info.plist`, commit to the main branch and push a tag matching the version, such as `v2.13.0`. The [release workflow](.github/workflows/release.yml) runs tests, packages the app, verifies both architectures and the signature, and attaches the archive and checksum to a GitHub Release. It uses the built-in Actions token, so no personal access token is needed. Publishing a release leaves repository visibility unchanged.
+
+## License and contact
+
+Copyright © 2026 KingCesc and contributors. Original work is licensed under the [GNU General Public License, version 3 only](LICENSE). Open **About** (⌘5) in the sidebar to view the version, full license and disclaimer.
+
+[GitHub repository](https://github.com/KingCesc/Rainstone) · [zhouwei3339@gmail.com](mailto:zhouwei3339@gmail.com). Please leave out real game logs, account identifiers and unredacted replays.

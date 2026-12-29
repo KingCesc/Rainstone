@@ -1,8 +1,13 @@
 import Foundation
 
 struct Card {
+    static let baseFieldCount = 14
+    static let localizedFieldCount = baseFieldCount + 2
+
     let dbf: Int
     let id: String
+    let ruleName: String
+    let ruleText: String
     let name: String
     let cost: Int
     let playerClass: String
@@ -78,12 +83,17 @@ struct Catalog {
         let text = try String(contentsOf: url, encoding: .utf8)
         for row in text.split(separator: "\n") {
             let fields = row.split(separator: "\t", omittingEmptySubsequences: false)
-            guard fields.count == 14, let dbf = Int(fields[0]), let cost = Int(fields[3]) else {
+            guard fields.count == Card.localizedFieldCount || (!L10n.isEnglish && fields.count == Card.baseFieldCount),
+                  let dbf = Int(fields[0]), let cost = Int(fields[3]) else {
                 throw CocoaError(.fileReadCorruptFile)
             }
-            let card = Card(dbf: dbf, id: String(fields[1]), name: String(fields[2]), cost: cost,
+            let ruleName = String(fields[2])
+            let ruleText = String(fields[6])
+            let name = L10n.isEnglish ? String(fields[Card.baseFieldCount]) : ruleName
+            let text = L10n.isEnglish ? String(fields[Card.baseFieldCount + 1]) : ruleText
+            let card = Card(dbf: dbf, id: String(fields[1]), ruleName: ruleName, ruleText: ruleText, name: name, cost: cost,
                             playerClass: String(fields[4]), rarity: String(fields[5]),
-                            text: String(fields[6]), type: String(fields[7]), attack: Int(fields[8]),
+                            text: text, type: String(fields[7]), attack: Int(fields[8]),
                             health: Int(fields[9]), collectible: fields[10] == "1", series: String(fields[11]),
                             subtype: String(fields[12]), standardSet: fields[13] == "1")
             byDBF[dbf] = card
@@ -109,14 +119,14 @@ struct Catalog {
             return a.dbf > b.dbf
         }
         for card in sorted {
-            let fields = [card.name, card.id, String(card.dbf), card.text, card.type, card.subtype,
-                          card.series, card.rarity == "NONE" ? "" : card.rarityName] + pools.classes(card)
+            let labels = [card.type, card.subtype, card.series, card.rarity == "NONE" ? "" : card.rarityName] + pools.classes(card)
+            let fields = [card.name, card.id, String(card.dbf), card.text] + labels.map(L10n.label)
             index.append((card.dbf, fields.joined(separator: " ").lowercased()))
         }
         for line in try String(contentsOf: secretURL, encoding: .utf8).split(separator: "\n") {
             let fields = line.split(separator: "\t")
             guard fields.count == 6 else { throw CocoaError(.fileReadCorruptFile) }
-            secrets.append((String(fields[0]), String(fields[2]), String(fields[1]), String(fields[4]), fields[5] == "1"))
+            secrets.append((String(fields[0]), String(fields[2]), String(fields[1]), L10n.label(String(fields[4])), fields[5] == "1"))
         }
     }
 
@@ -128,7 +138,7 @@ struct Catalog {
         let prefix = "CORE_"
         for core in byDBF.values where core.id.hasPrefix(prefix) {
             guard let base = card(id: String(core.id.dropFirst(prefix.count))),
-                  base.name == core.name, base.text == core.text, base.cost == core.cost,
+                  base.ruleName == core.ruleName, base.ruleText == core.ruleText, base.cost == core.cost,
                   base.attack == core.attack, base.health == core.health, base.rarity == core.rarity,
                   base.playerClass == core.playerClass, base.type == core.type, base.subtype == core.subtype else { continue }
             result[base.id] = core.id
@@ -188,17 +198,18 @@ struct Catalog {
     func secretHints(ids: [String?], classes: Set<String>, hero: String?, standard: Bool) -> [SecretHint] {
         guard !ids.isEmpty else { return [] }
         let known = ids.compactMap { $0 }.map { id in
-            let name = card(id: id)?.name ?? id
-            return SecretHint(id: id, name: name, trigger: secrets.first { $0.name == name }?.trigger ?? "已公开", known: true)
+            let secret = card(id: id)
+            let trigger = secrets.first { $0.name == secret?.ruleName }?.trigger ?? L("已公开", "Revealed")
+            return SecretHint(id: id, name: secret?.name ?? id, trigger: trigger, known: true)
         }
-        let names = known.map(\.name)
-        guard names.count < ids.count else { return known }
+        guard known.count < ids.count else { return known }
+        let names = known.compactMap { card(id: $0.id)?.ruleName }
         let resolved = classes.compactMap { Self.secretClasses[$0] }
         let candidates = resolved.isEmpty ? [hero].compactMap { $0 } : resolved
         return known + secrets.filter {
             candidates.contains($0.playerClass) && (!standard || $0.standard) && !names.contains($0.name)
         }.map {
-            SecretHint(id: $0.id, name: $0.name, trigger: $0.trigger, known: false)
+            SecretHint(id: $0.id, name: card(id: $0.id)?.name ?? $0.name, trigger: $0.trigger, known: false)
         }.sorted { ($0.trigger, $0.name) < ($1.trigger, $1.name) }
     }
 
@@ -217,12 +228,12 @@ struct Catalog {
             case "REV_515", "JAM_000t4", "TTN_075t3", "WW_432", "TLC_452t14", "JAIL_321": classes = ["MAGE"]
             case "TIME_860", "TOY_520", "WON_040", "BT_188": classes = Set(Self.secretClasses.keys)
             default:
-                if let source = card(id: base), source.text.contains("发现") || pools.isRandom(base),
+                if let source = card(id: base), source.ruleText.contains("发现") || pools.isRandom(base),
                    !pools.dynamic.contains(base), !pools.assemble.contains(base),
                    !pools.usesProfession(base) || hero != nil {
                     let context = PoolContext(profession: hero, standard: standard, viewingOpponent: true)
                     sourceCards = pools.groups(for: source, context: context, catalog: self)
-                        .flatMap(\.cards).filter { $0.text.hasPrefix("奥秘：") }
+                        .flatMap(\.cards).filter { $0.ruleText.hasPrefix("奥秘：") }
                     if !sourceCards.isEmpty { classes = Set(Self.secretClasses.keys) }
                 }
             }
@@ -231,21 +242,21 @@ struct Catalog {
         if let profession, declared != nil { classes = [profession] }
         var hints = secretHints(ids: known + [nil], classes: classes, hero: hero, standard: standard).filter { !$0.known }
         if !sourceCards.isEmpty {
-            let names = Set(sourceCards.map(\.name))
+            let names = Set(sourceCards.map(\.ruleName))
             if creator?.id == "AV_113" {
-                let knownNames = Set(known.compactMap { card(id: $0)?.name })
-                hints = sourceCards.filter { !knownNames.contains($0.name) }.map { card in
-                    let base = String(card.name.dropFirst("强化".count))
-                    let trigger = secrets.first { $0.name == base }?.trigger ?? "强化奥秘"
+                let knownNames = Set(known.compactMap { card(id: $0)?.ruleName })
+                hints = sourceCards.filter { !knownNames.contains($0.ruleName) }.map { card in
+                    let base = String(card.ruleName.dropFirst("强化".count))
+                    let trigger = secrets.first { $0.name == base }?.trigger ?? L("强化奥秘", "Improved Secret")
                     return SecretHint(id: card.id, name: card.name, trigger: trigger, known: false)
                 }
             } else {
-                hints = hints.filter { names.contains($0.name) }
+                hints = hints.filter { card(id: $0.id).map { names.contains($0.ruleName) } ?? false }
             }
         }
         if let schoolName {
             hints = hints.filter { card(id: $0.id)?.subtype == schoolName }
-            scope.append(schoolName)
+            scope.append(L10n.label(schoolName))
         }
         return (hints, scope.isEmpty ? nil : scope.joined(separator: " · "))
     }

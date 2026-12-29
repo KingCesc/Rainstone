@@ -6,7 +6,7 @@ struct BattleAccount: Codable, Equatable, Identifiable {
 
     var title: String {
         let suffix = id.suffix(4)
-        return "\(name ?? "战网账号") · \(suffix)"
+        return "\(name ?? L("战网账号", "Battle.net account")) · \(suffix)"
     }
 }
 

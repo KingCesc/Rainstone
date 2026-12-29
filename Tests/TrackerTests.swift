@@ -3,6 +3,11 @@ import Foundation
 @main struct TrackerTests {
     static func main() async throws {
         defer { try? FileManager.default.removeItem(at: testCatalogDirectory) }
+        if L10n.isEnglish {
+            try await testEnglish()
+            print("Passed: English catalog, search, overlays, card pools, Secrets and replay filters")
+            return
+        }
         try await testCatalogDownload()
         try testDeck()
         try testCatalog()

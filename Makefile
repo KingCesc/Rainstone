@@ -52,7 +52,8 @@ $(DATA)/CardDefs.base.xml:
 	$(SWIFTC) $(CORE) $(UI) -o $@
 
 test: data .build/tests
-	.build/tests
+	.build/tests -AppleLanguages '(zh-Hans)'
+	.build/tests -AppleLanguages '(en)'
 
 .build/tests: $(CORE) $(TEST_UI) $(wildcard Tests/*.swift) Makefile
 	mkdir -p .build/modules

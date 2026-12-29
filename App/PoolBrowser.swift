@@ -29,7 +29,8 @@ struct PoolCard: View {
             HStack {
                 if let attack = card.attack { Text(String(attack)).foregroundStyle(Color.brass) }
                 Spacer()
-                Text("\(card.playerClass) · \(card.type)").font(.caption).foregroundStyle(Color.mist)
+                Text("\(L10n.label(card.playerClass)) · \(L10n.label(card.type))").font(.caption).foregroundStyle(Color.mist)
+                    .lineLimit(1).minimumScaleFactor(0.75)
                 Spacer()
                 if let health = card.health { Text(String(health)).foregroundStyle(.red) }
             }.font(.headline).padding(.horizontal, 8).padding(.bottom, 7)
@@ -55,7 +56,7 @@ struct PoolCard: View {
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(card.cost) 费 \(card.name) \(card.playerClass) \(card.type) \(card.text)")
+            .accessibilityLabel("\(card.cost) \(L("费", "Mana")) \(card.name) \(L10n.label(card.playerClass)) \(L10n.label(card.type)) \(card.text)")
             .task(id: card.id) {
                 guard publicPool, let image = await Art.refreshFace(card.id) else { return }
                 downloaded = image
@@ -112,7 +113,7 @@ struct PoolBrowser: View {
             else if catalog.pools.dynamic.contains(id) { type = "本局" }
             else { type = catalog.pools.isRandom(id) ? "随机" : "发现" }
             guard category == "全部" || category == type,
-                  let card = catalog.card(id: id), names.insert(card.name + card.text).inserted else { return nil }
+                  let card = catalog.card(id: id), names.insert(card.ruleName + card.ruleText).inserted else { return nil }
             return card
         }
         return [PoolGroup(title: "来源卡牌", cards: cards.sorted { ($0.cost, $0.name) < ($1.cost, $1.name) })]
@@ -131,22 +132,23 @@ struct PoolBrowser: View {
     }
 
     private func percent(_ value: Double) -> String {
-        value.formatted(.percent.precision(.fractionLength(2)))
+        value.formatted(.percent.precision(.fractionLength(2)).locale(L10n.locale))
     }
 
     private func chances(_ odds: PoolOdds) -> some View {
         HStack(spacing: 7) {
             if odds.discovery {
                 Image(systemName: "sparkles").foregroundStyle(Color.jade)
-                Text("每次发现")
-                Text("\(odds.total) 种中展示 \(odds.draws) 种").foregroundStyle(Color.jade)
-                Text("·  指定牌出现 \(percent(odds.atLeastOne()))").foregroundStyle(Color.brass)
+                Text(L("每次发现", "Discover"))
+                Text(L("\(odds.total) 种中展示 \(odds.draws) 种", "\(odds.draws) of \(odds.total)")).foregroundStyle(Color.jade)
+                Text(L("·  指定牌出现 ", "·  Specific card ") + percent(odds.atLeastOne())).foregroundStyle(Color.brass)
             } else {
                 Image(systemName: "dice.fill").foregroundStyle(Color.jade)
-                Text("指定一张牌")
-                Text("单次 \(percent(odds.single))").foregroundStyle(Color.jade)
+                Text(L("指定一张牌", "Specific card"))
+                Text(L("单次 \(percent(odds.single))", "\(percent(odds.single)) per roll")).foregroundStyle(Color.jade)
                 if odds.draws > 1 {
-                    Text("·  \(odds.draws) 张中至少一次 \(percent(odds.atLeastOne()))").foregroundStyle(Color.brass)
+                    Text(L("·  \(odds.draws) 张中至少一次 ", "·  At least once in \(odds.draws) rolls ") + percent(odds.atLeastOne()))
+                        .foregroundStyle(Color.brass)
                 }
             }
         }.font(.system(size: 13, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
@@ -159,35 +161,36 @@ struct PoolBrowser: View {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
         let cards = selected.cards.filter { card in
             (mana < 0 || min(card.cost, 7) == mana) &&
-            (query.isEmpty || card.name.localizedCaseInsensitiveContains(query) || card.text.contains(query) || catalog.pools.classes(card).contains(query))
+            (query.isEmpty || card.name.localizedCaseInsensitiveContains(query) || card.text.localizedCaseInsensitiveContains(query)
+                || catalog.pools.classes(card).contains { L10n.label($0).caseInsensitiveCompare(query) == .orderedSame })
         }
         let pages = max(1, (cards.count + pageSize - 1) / pageSize)
         let current = min(page, pages - 1)
         VStack(spacing: 9) {
             HStack {
                 if source != nil {
-                    Button { select(nil) } label: { Image(systemName: "chevron.left") }.accessibilityLabel("全部卡池")
+                    Button { select(nil) } label: { Image(systemName: "chevron.left") }.accessibilityLabel(L("全部卡池", "All card pools"))
                 }
                 Image(systemName: assembling ? "puzzlepiece.extension.fill" : "square.grid.2x2.fill").foregroundStyle(Color.jade)
-                Text((context.viewingOpponent ? "对手参考池 · " : "") + (source?.name ?? "查看卡池"))
+                Text((context.viewingOpponent ? L("对手参考池 · ", "Opponent’s pool · ") : "") + (source?.name ?? L("查看卡池", "Card pools")))
                     .font(.system(size: 17, weight: .bold)).foregroundStyle(Color.parchment)
                     .lineLimit(1).minimumScaleFactor(0.7)
                 Spacer()
                 if let source, !live {
                     if catalog.pools.usesProfession(source.id) {
-                        Picker("职业", selection: Binding(get: { settings.profession ?? "全部职业" }, set: { hero = $0; page = 0; bodyID = nil })) {
-                            if settings.profession == nil { Text("全部职业").tag("全部职业") }
-                            ForEach(heroes, id: \.self) { Text($0).tag($0) }
-                        }.labelsHidden().frame(width: 100)
+                        Picker(L("职业", "Class"), selection: Binding(get: { settings.profession ?? "" }, set: { hero = $0; page = 0; bodyID = nil })) {
+                            if settings.profession == nil { Text(L("全部职业", "All classes")).tag("") }
+                            ForEach(heroes, id: \.self) { Text(L10n.label($0)).tag($0) }
+                        }.labelsHidden().fixedSize()
                     }
                     if !assembling {
-                        Picker("模式", selection: Binding(get: { settings.standard }, set: { standard = $0; page = 0 })) {
-                            Text("标准").tag(true)
-                            Text("狂野").tag(false)
-                        }.labelsHidden().frame(width: 76)
+                        Picker(L("模式", "Format"), selection: Binding(get: { settings.standard }, set: { standard = $0; page = 0 })) {
+                            Text(L("标准", "Standard")).tag(true)
+                            Text(L("狂野", "Wild")).tag(false)
+                        }.labelsHidden().fixedSize()
                     }
                 }
-                Button(action: close) { Image(systemName: "xmark") }.accessibilityLabel("关闭卡池")
+                Button(action: close) { Image(systemName: "xmark") }.accessibilityLabel(L("关闭卡池", "Close card pool"))
             }.buttonStyle(.plain)
             if let source {
                 Text(source.text).font(.system(size: 12)).foregroundStyle(Color.mist)
@@ -197,14 +200,14 @@ struct PoolBrowser: View {
                         .background(Color.jade.opacity(0.09), in: RoundedRectangle(cornerRadius: 7))
                 }
                 if context.source == source.id && !context.options.isEmpty {
-                    Text("当前选项  " + context.options.map { catalog.card(id: $0)?.name ?? $0 }.joined(separator: "、"))
+                    Text(L("当前选项  ", "Current choices  ") + context.options.map { catalog.card(id: $0)?.name ?? $0 }.joined(separator: L("、", ", ")))
                         .font(.system(size: 12, weight: .medium)).foregroundStyle(Color.brass)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if sections.count > 1 {
-                    Picker("拼装范围", selection: $tab) {
+                    Picker(L("拼装范围", "Assemble"), selection: $tab) {
                         ForEach(sections.indices, id: \.self) { i in
-                            Text("\(sections[i].title)  \(sections[i].cards.count)").tag(i)
+                            Text("\(L10n.poolLabel(sections[i].title))  \(sections[i].cards.count)").tag(i)
                         }
                     }.pickerStyle(.segmented).labelsHidden().onChange(of: tab) { value in
                         if value == 0 { bodyID = nil }
@@ -212,44 +215,47 @@ struct PoolBrowser: View {
                     }
                     if let bodyID, let card = catalog.card(id: bodyID) {
                         HStack {
-                            Text("主体  \(card.cost) 费 · \(card.name)").foregroundStyle(Color.brass)
+                            Text(L("主体  \(card.cost) 费 · \(card.name)", "Base  \(card.cost) Mana · \(card.name)")).foregroundStyle(Color.brass)
                             Spacer()
-                            Button("全部组件") { self.bodyID = nil; page = 0 }
+                            Button(L("全部组件", "All parts")) { self.bodyID = nil; page = 0 }
                         }.font(.system(size: 12))
                     }
                 }
             } else {
-                Picker("卡池类型", selection: $category) {
-                    ForEach(["全部", "发现", "拼装", "随机", "本局"], id: \.self) { Text($0).tag($0) }
+                Picker(L("卡池类型", "Pool type"), selection: $category) {
+                    ForEach(["全部", "发现", "拼装", "随机", "本局"], id: \.self) { Text(L10n.poolLabel($0)).tag($0) }
                 }.pickerStyle(.segmented).labelsHidden().onChange(of: category) { _ in page = 0; search = ""; mana = -1 }
             }
             HStack {
-                TextField(source == nil ? "搜索来源牌、职业或关键词" : "搜索候选牌名、职业或效果", text: $search)
+                TextField(source == nil ? L("搜索来源牌、职业或关键词", "Search by source card, class or keyword")
+                          : L("搜索候选牌名、职业或效果", "Search by card name, class or text"), text: $search)
                     .textFieldStyle(.roundedBorder).onChange(of: search) { _ in page = 0 }
-                if !search.isEmpty { Button("清除") { search = "" }.buttonStyle(.plain) }
-                Picker("费用", selection: $mana) {
-                    Text("全部费用").tag(-1)
-                    ForEach(0...7, id: \.self) { Text($0 == 7 ? "7 费以上" : "\($0) 费").tag($0) }
+                if !search.isEmpty { Button(L("清除", "Clear")) { search = "" }.buttonStyle(.plain) }
+                Picker(L("费用", "Mana cost"), selection: $mana) {
+                    Text(L("全部费用", "All costs")).tag(-1)
+                    ForEach(0...7, id: \.self) { Text($0 == 7 ? L("7 费以上", "7+ Mana") : L("\($0) 费", "\($0) Mana")).tag($0) }
                 }.labelsHidden().frame(width: 104).onChange(of: mana) { _ in page = 0 }
             }
             HStack {
                 if let odds = selected.odds, mana >= 0 || !query.isEmpty {
-                    let count = odds.discovery ? Set(cards.map(\.name)).count : cards.count
-                    Text("筛选 \(count)/\(odds.total) · 至少命中一张 \(percent(odds.atLeastOne(matching: count)))")
+                    let count = odds.discovery ? Set(cards.map(\.ruleName)).count : cards.count
+                    let chance = percent(odds.atLeastOne(matching: count))
+                    Text(L("筛选 \(count)/\(odds.total) · 至少命中一张 \(chance)", "\(count)/\(odds.total) match · Chance of at least one \(chance)"))
                         .foregroundStyle(Color.brass).lineLimit(1).minimumScaleFactor(0.8)
                 } else {
-                    Text("\(selected.title) · \(cards.count) 张").foregroundStyle(Color.jade)
+                    Text("\(L10n.poolLabel(selected.title)) · \(L10n.cardCount(cards.count))")
+                        .foregroundStyle(Color.jade)
                 }
                 Spacer()
                 Button { page = current - 1 } label: { Image(systemName: "chevron.left") }
-                    .disabled(current == 0).accessibilityLabel("卡池上一页")
+                    .disabled(current == 0).accessibilityLabel(L("卡池上一页", "Previous page"))
                 Text("\(current + 1) / \(pages)").monospacedDigit().frame(minWidth: 62)
                 Button { page = current + 1 } label: { Image(systemName: "chevron.right") }
-                    .disabled(current + 1 >= pages).accessibilityLabel("卡池下一页")
+                    .disabled(current + 1 >= pages).accessibilityLabel(L("卡池下一页", "Next page"))
             }.font(.system(size: 12, weight: .semibold))
             ScrollView {
                 if cards.isEmpty {
-                    Text(live && selected.cards.isEmpty ? "当前对局没有符合条件的已知牌" : "没有匹配的卡牌")
+                    Text(live && selected.cards.isEmpty ? L("当前对局没有符合条件的已知牌", "No known cards match in this game") : L("没有匹配的卡牌", "No matching cards"))
                         .foregroundStyle(Color.mist).padding(.top, 32)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 144), spacing: 9)], spacing: 10) {
@@ -267,13 +273,20 @@ struct PoolBrowser: View {
             Group {
                 if let odds = selected.odds {
                     if odds.discovery {
-                        Text("按揭晓前等权、不重复展示估算 · 同名牌计一种 · 实际选项以游戏为准")
+                        Text(L("按揭晓前等权、不重复展示估算 · 同名牌计一种 · 实际选项以游戏为准",
+                               "Estimates assume equal odds and no repeats by name. Actual choices may vary."))
                     } else {
-                        Text("按等权、独立、可重复生成估算 · 未计手牌上限 · 仅含已知解锁的星际阵营")
+                        Text(L("按等权、独立、可重复生成估算 · 未计手牌上限 · 仅含已知解锁的星际阵营",
+                               "Assumes independent, equally likely rolls. Ignores hand size. Only known unlocked StarCraft factions count."))
                     }
+                } else if source == nil {
+                    Text(L("选择一张来源牌查看卡池", "Select a source card to see its pool"))
+                } else if assembling {
+                    Text(pickingBody ? L("点击主体，按费用筛选备选组件", "Choose a base minion to filter parts by cost.")
+                         : L("点击卡牌放大 · 实际组合还受效果兼容性限制", "Click to enlarge. Some effects cannot be combined."))
                 } else {
-                    Text(source == nil ? "选择一张来源牌查看卡池" : (assembling ? (pickingBody ? "点击主体，按费用筛选备选组件" : "点击卡牌放大 · 实际组合还受效果兼容性限制") :
-                         (live ? "仅列出已知记录，保留重复副本" : "点击卡牌放大 · 本次实际选项以游戏为准")))
+                    Text(live ? L("仅列出已知记录，保留重复副本", "Only known cards are shown, including duplicates.")
+                         : L("点击卡牌放大 · 本次实际选项以游戏为准", "Click to enlarge. Actual options may vary."))
                 }
             }.font(.system(size: 11)).foregroundStyle(Color.mist)
         }
@@ -288,7 +301,7 @@ struct PoolBrowser: View {
                         Text(enlarged.name).font(.title3.bold()).foregroundStyle(Color.parchment)
                         if let odds = selected.odds { chances(odds) }
                         Text(enlarged.text).font(.body).multilineTextAlignment(.center).frame(maxWidth: 460)
-                        Text("点击返回卡池").font(.caption).foregroundStyle(Color.jade)
+                        Text(L("点击返回卡池", "Click to return to the pool")).font(.caption).foregroundStyle(Color.jade)
                     }.padding(18).frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Color.ink.opacity(0.96)).contentShape(Rectangle())
                 }.buttonStyle(.plain).keyboardShortcut(.cancelAction)

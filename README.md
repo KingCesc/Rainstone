@@ -2,7 +2,17 @@
 
 # 雨石 · Rainstone
 
+**简体中文** · [English](README.en.md)
+
 雨石是为 macOS 13 及以上版本设计的非官方《炉石传说》传统对战记牌器。它读取本机日志，提供对战浮窗、套牌管理、卡牌检索和赛后回放。
+
+## 切换语言
+
+首次启动时，雨石按 macOS 首选语言选择简体中文或英语。在「设置 / Settings」（⌘,）的「语言 / Language」中选择 **简体中文** 或 **English**，按 ⌘Q 退出后重新打开雨石。语言设置对所有账号生效。
+
+界面、卡名、卡牌效果、搜索和卡图随语言切换，账号名和套牌名保留原文。首次使用英文时，如果本机没有完整的双语卡表（包括只有旧版中文缓存的情况），请联网完成下载。
+
+语言选项从 v2.13.0 开始提供。旧版用户可以[下载最新版本](#从这里开始)或[从源码构建](#构建)。
 
 ## 主要功能
 
@@ -21,9 +31,9 @@
 ![对战历史列表，右侧可以单独打开每局回放](docs/images/history.png)
 
 <details>
-<summary>查看浮窗设置</summary>
+<summary>查看语言和浮窗设置</summary>
 
-![设置页面中的浮窗组件、透明度和预览选项](docs/images/settings.png)
+![设置页面中的语言、浮窗组件、透明度和预览选项](docs/images/settings.png)
 
 </details>
 
@@ -45,7 +55,7 @@
 
 支持 macOS 13 及以上版本的 Apple Silicon 和 Intel Mac。解压后将 `Rainstone.app` 拖入 `~/Applications/`。仓库为私有时，仅有访问权限且已登录 GitHub 的用户可下载。当前应用采用临时签名，尚未经过 Apple 公证，请先阅读[安装与权限说明](docs/installation.md#下载安装包)。
 
-首次启动会联网获取卡牌，优先加载标准系列。此后启动时及运行期间每 6 小时自动检测上游新构建。平衡调整和新卡数据通常无需更新应用。左侧「关于」可查看当前卡表版本。
+首次启动会联网获取卡牌。中文界面优先加载标准系列，英文界面会等待完整卡表就绪。此后启动时及运行期间每 6 小时自动检测上游新构建。平衡调整和新卡数据通常无需更新应用。左侧「关于」可查看当前卡表版本。
 
 - [安装手册](docs/installation.md)涵盖环境准备、源码编译、日志配置、安装检查、升级和卸载。
 - [使用手册](docs/usage.md)涵盖首次预览、对战浮窗、套牌、卡牌库、回放、账号与常见问题。
@@ -66,7 +76,9 @@
 make app APP="$(mktemp -d)/Rainstone.app"
 ```
 
-以上仅在临时目录生成应用。源码包和应用均不附带卡表、原始游戏数据或卡图。首次启动会从 [HearthstoneJSON](https://hearthstonejson.com/docs/cards.html) 自动下载数据，标准卡牌先可用，随后补齐狂野、衍生关系与卡池。完整缓存可离线使用，卡图按需加载。安装到个人目录并启动请参阅[安装手册](docs/installation.md#从源码安装)。
+以上仅在临时目录生成应用。如需安装到 `~/Applications/` 并启动，请先退出正在运行的雨石，再运行 `make run`。详见[安装手册](docs/installation.md#从源码安装)。
+
+源码包和应用均不附带卡表、原始游戏数据或卡图。首次启动会从 [HearthstoneJSON](https://hearthstonejson.com/docs/cards.html) 自动下载数据。完整卡表包含中英双语卡牌资料、标准与狂野卡牌、衍生关系和卡池，缓存后可离线使用。卡图按需加载。
 
 开发者可运行 `make test`。首次测试会将固定版本的原始数据下载到 `.build/data/`，与应用缓存相互独立。
 
@@ -74,7 +86,7 @@ make app APP="$(mktemp -d)/Rainstone.app"
 
 ## 发布安装包
 
-本地运行 `make package` 会生成通用包 `.build/Rainstone-macOS.zip` 和同名 `.sha256` 校验文件。维护者可在 GitHub Actions 手动运行「macOS 安装包」测试构建。正式发布时，在 `Resources/Info.plist` 更新版本和构建号，提交到主分支，推送与版本号一致的标签，例如 `v2.12.4`。[工作流](.github/workflows/release.yml)会测试、打包、校验两个架构和签名，并在 GitHub Releases 附加安装包和校验文件。使用 Actions 自带的令牌，无需配置个人访问令牌。仓库可见性不会随发布改变。
+本地运行 `make package` 会生成通用包 `.build/Rainstone-macOS.zip` 和同名 `.sha256` 校验文件。维护者可在 GitHub Actions 手动运行「macOS 安装包」测试构建。正式发布时，在 `Resources/Info.plist` 更新版本和构建号，提交到主分支，推送与版本号一致的标签，例如 `v2.13.0`。[工作流](.github/workflows/release.yml)会测试、打包、校验两个架构和签名，并在 GitHub Releases 附加安装包和校验文件。使用 Actions 自带的令牌，无需配置个人访问令牌。仓库可见性不会随发布改变。
 
 ## 许可与联系
 
