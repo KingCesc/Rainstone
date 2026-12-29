@@ -32,6 +32,10 @@ The linked installation and user guides are in Chinese.
 
 ### Screenshots
 
+**In-game overlays** (Chinese interface). The left panel lists the opponent’s cards on the board and in the graveyard. The right panel tracks your deck, hand and active effects. Numbers below the opponent’s cards show when each entered their hand. The timers on the right track both players’ turns. Both player names are hidden.
+
+![Druid against Rogue with Rainstone panels on either side of the board and turn markers below the opponent’s hand](docs/images/live-match.png)
+
 Match history opens as a list. Green rows indicate wins and red rows indicate losses. The screenshot uses simulated games.
 
 ![Match history with a Replay button on the right of each row](docs/images/history-en.png)
@@ -86,7 +90,7 @@ make app APP="$(mktemp -d)/Rainstone.app"
 
 This creates the app in a temporary directory. To install it in `~/Applications/` and launch it, quit any running copy of Rainstone and run `make run`. See the [source installation guide](docs/installation.md#从源码安装) for details.
 
-Neither the source archive nor the app includes a card catalog, raw game data or card images. On first launch, Rainstone downloads data from [HearthstoneJSON](https://hearthstonejson.com/docs/cards.html). The full catalog contains English and Chinese card details, Standard and Wild cards, links to related cards and card pools. Once cached, the catalog works offline. Card images load on demand.
+Neither the source archive nor the app includes a card catalog, raw game data or standalone card image files. On first launch, Rainstone downloads data from [HearthstoneJSON](https://hearthstonejson.com/docs/cards.html). The full catalog contains English and Chinese card details, Standard and Wild cards, links to related cards and card pools. Once cached, the catalog works offline. Card images load on demand.
 
 Run `make test` to run the test suite. The first run downloads a pinned version of the raw data into `.build/data/`, separate from the app’s cache.
 

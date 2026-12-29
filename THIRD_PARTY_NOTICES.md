@@ -7,7 +7,8 @@
 - 《炉石传说》、Hearthstone、相关名称和标识的权利归相应权利人所有。Hearthstone 是 Blizzard Entertainment, Inc. 在美国及其他地区的商标或注册商标。名称用于说明兼容性。[暴雪商标指南](https://www.blizzard.com/en-us/legal/38fd0408-8431-469a-99bc-2cd9eb9462c8/blizzard-entertainment-trademark-usage-guidelines)
 - [HearthstoneJSON](https://hearthstonejson.com/) 提供中文卡牌数据和包含英文卡名与效果的 CardDefs.base.xml。应用定期检查上游版本，测试基准为 260747。其网站标注 CC0，同时明确 JSON 含暴雪保留版权的数据。卡牌名称、效果文本、原画、渲染图及其他游戏内容不属于雨石许可的授权范围。
 - [卡图服务](https://hearthstonejson.com/docs/images.html)用于请求英雄原画及中文或英文卡面。服务方允许使用 API，提示商业用途先联系 HearthSim。请单独确认游戏素材的使用和再分发权限。
-- 源码包和应用均不附带上述数据文件、五张生成表、游戏截图或卡图缓存。首次启动时，应用直接从 HearthstoneJSON 下载数据，在本机生成卡表。图片按需获取。请勿将本机缓存作为已获授权的素材再分发。
+- README 中的对战截图（`docs/images/live-match.png`）仅用于展示雨石浮窗，已隐藏双方昵称。截图中的《炉石传说》画面归相应权利人所有，不在雨石的 GPL 许可范围内。应用安装包不含该截图。
+- 源码包和应用均不附带上述数据文件、五张生成表或卡图缓存。首次启动时，应用直接从 HearthstoneJSON 下载数据，在本机生成卡表。图片按需获取。请勿将本机缓存作为已获授权的素材再分发。
 
 ## 兼容与参考
 
