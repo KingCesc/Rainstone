@@ -6,6 +6,10 @@
 
 Rainstone is an unofficial Hearthstone deck tracker for Constructed games on macOS 13 and later. It reads local game logs to power in-game overlays, deck management, card search and replays.
 
+> **Disclaimer.** The author shares Rainstone solely for learning and technical discussion. This statement of purpose does not limit the rights granted under [GPL-3.0-only](LICENSE) or imply approval by the game operator.
+>
+> If you cannot confirm that the game terms for your region and any applicable tournament rules allow log reading and real-time assistance, do not use Rainstone during matches. See [game and asset risks](docs/legal.md) (in Chinese).
+
 ## Changing the language
 
 On first launch, Rainstone chooses English or Simplified Chinese based on your preferred languages in macOS. Open **Settings / 设置** (⌘,), find **Language / 语言** and select **English** or **简体中文**. Quit Rainstone with ⌘Q and reopen it. The setting applies to all accounts.
