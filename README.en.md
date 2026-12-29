@@ -94,6 +94,8 @@ This creates the app in a temporary directory. To install it in `~/Applications/
 
 Neither the source archive nor the app includes a card catalog, raw game data or standalone card image files. On first launch, Rainstone downloads data from [HearthstoneJSON](https://hearthstonejson.com/docs/cards.html). The full catalog contains English and Chinese card details, Standard and Wild cards, links to related cards and card pools. Once cached, the catalog works offline. Card images load on demand.
 
+To customize overlays, start with the [board attack example](docs/components.md) (in Chinese). Run `make check-components` to render a preview at `.build/attack-preview.png` without launching the game.
+
 Run `make test` to run the test suite. The first run downloads a pinned version of the raw data into `.build/data/`, separate from the app’s cache.
 
 Deck decoding follows the [HearthSim deckstring specification](https://hearthsim.info/docs/deckstrings/). Sideboards are excluded from the main deck list. When introducing new mechanics or updating formats, check the [current Standard sets](https://hearthstone.blizzard.com/en-us/expansions-adventures). Update the [catalog builder](Sources/CatalogBuilder.swift), [Discover and random generation rules](Sources/DiscoveryRules.swift) and the Assemble and game-specific rules in `Sources/CardPools.swift` as needed.
@@ -102,7 +104,7 @@ Deck decoding follows the [HearthSim deckstring specification](https://hearthsim
 
 Run `make package` locally to create the universal archive `.build/Rainstone-macOS.zip` and its `.sha256` checksum file. Maintainers can also run **macOS 安装包** manually in GitHub Actions to test a build.
 
-For a release, update the version and build number in `Resources/Info.plist`, commit to the main branch and push a tag matching the version, such as `v2.13.0`. The [release workflow](.github/workflows/release.yml) runs tests, packages the app, verifies both architectures and the signature, and attaches the archive and checksum to a GitHub Release. It uses the built-in Actions token, so no personal access token is needed. Publishing a release leaves repository visibility unchanged.
+For a release, update the version and build number in `Resources/Info.plist`, merge the change into `main` through a pull request, then tag the verified commit with the matching version, such as `v2.13.0`. The [release workflow](.github/workflows/release.yml) runs tests, packages the app, verifies both architectures and the signature, and attaches the archive and checksum to a GitHub Release. It uses the built-in Actions token, so no personal access token is needed. Publishing a release leaves repository visibility unchanged.
 
 ## License and contact
 

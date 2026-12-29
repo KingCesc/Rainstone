@@ -41,3 +41,14 @@ struct OverlayOptions: Equatable, Codable {
                       y: max(bounds.minY, min(top, bounds.maxY) - rect.height), width: rect.width, height: rect.height)
     }
 }
+
+extension OverlayOptions {
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        if let identifiers = try values.decodeIfPresent([String].self, forKey: .enabled) {
+            enabled = Set(identifiers.compactMap(TrackerFeature.init(rawValue:)))
+        }
+        opacity = try values.decodeIfPresent(Double.self, forKey: .opacity) ?? opacity
+        positions = try values.decodeIfPresent([String: CGPoint].self, forKey: .positions) ?? positions
+    }
+}
