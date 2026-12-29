@@ -454,15 +454,22 @@ final class Ember: NSObject, NSApplicationDelegate, NSWindowDelegate {
             NSApp.cancelUserAttentionRequest(reminder)
             self.reminder = nil
         }
-        guard let bounds else {
-            if let rightClicks {
-                NSEvent.removeMonitor(rightClicks)
-                self.rightClicks = nil
-            }
+        if let bounds {
+            let showGraveyard = (preview && graveyard) || NSEvent.modifierFlags.contains(.option)
+            left.show(side: board.opponent, in: bounds, graveyard: showGraveyard, catalog: catalog, options: options)
+            right.show(side: board.friendly, in: bounds, graveyard: showGraveyard, catalog: catalog, options: options)
+            widgets.show(board, in: bounds, panelWidth: right.state.rowSize.panelWidth(in: bounds), options: options, preview: preview)
+        } else {
             if let pool, pool is NSPanel, pool.isVisible { pool.orderOut(nil) }
             left.hide()
             right.hide()
             widgets.hide()
+        }
+        guard left.needsRightClickMonitor || right.needsRightClickMonitor else {
+            if let rightClicks {
+                NSEvent.removeMonitor(rightClicks)
+                self.rightClicks = nil
+            }
             return
         }
         if rightClicks == nil {
@@ -477,9 +484,5 @@ final class Ember: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 }
             }
         }
-        let showGraveyard = (preview && graveyard) || NSEvent.modifierFlags.contains(.option)
-        left.show(side: board.opponent, in: bounds, graveyard: showGraveyard, catalog: catalog, options: options)
-        right.show(side: board.friendly, in: bounds, graveyard: showGraveyard, catalog: catalog, options: options)
-        widgets.show(board, in: bounds, panelWidth: right.state.rowSize.panelWidth(in: bounds), options: options, preview: preview)
     }
 }

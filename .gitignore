@@ -25,6 +25,9 @@ Hearthstone_*/
 log.config
 local.rainstone.tracker.plist
 local.*.EmberTracker.plist
+Rainstone-????????-??????.plist
+Backups/preferences.plist
+Backups/*/preferences.plist
 .env
 .env.*
 *.p12

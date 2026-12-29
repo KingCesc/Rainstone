@@ -57,7 +57,9 @@ Rainstone is an independent project with no affiliation or partnership with Fire
 
 ## Getting started
 
-> **Read before downloading.** Rainstone reads local game logs and stores replays on your Mac. Replays may contain player names and account identifiers. Rainstone contacts third-party services to download card data and images. Using unauthorized tools may result in account restrictions. Check the game terms for your region and any applicable tournament rules before use.
+> **Read before downloading.** Rainstone automatically imports past matches from local game logs and saves replays in plain text on your Mac. Replays may contain player names and account identifiers. Anyone sharing your macOS user account can switch profiles and view these replays. Uninstalling the app leaves them on disk.
+>
+> Rainstone contacts third-party services to download card data and images. Using unauthorized tools may result in account restrictions. Check the game terms for your region and any applicable tournament rules before use.
 >
 > This software is provided as is, with no guarantee of accurate statistics, complete data or account safety. Unless required by law or agreed to in writing, the authors and copyright holders are not liable for losses arising from the use of this software or the inability to use it. The open-source license does not cover third-party game content or trademarks. See [sections 15–17 of the license](LICENSE), the [privacy notice](PRIVACY.md) and [risks related to the game and its assets](docs/legal.md).
 

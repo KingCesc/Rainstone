@@ -125,6 +125,11 @@ final class Overlay {
         if !friendly { hand.dismiss() }
     }
 
+    var needsRightClickMonitor: Bool {
+        state.needsRightClickMonitor(groups: panel.isVisible ? layout?.groups ?? [] : [],
+                                     markers: !friendly && hand.isVisible ? lastSide?.handDetails ?? [] : [])
+    }
+
     func poolSource(at point: CGPoint) -> String? {
         guard !state.locked else { return nil }
         if panel.isVisible, panel.frame.contains(point) { return layout?.poolSource(at: panel.frame.maxY - point.y) }
@@ -211,7 +216,7 @@ final class Overlay {
         let y = bounds.maxY - turns.markerTop - diameter / 2
         let bottom = floor(y - diameter / 2 - 3 - turns.sourceHeight)
         let frame = CGRect(x: x - width / 2, y: bottom, width: ceil(width), height: floor(bounds.maxY - bottom))
-        if lastSide?.handDetails != cards || hand.frame.size != frame.size {
+        if !hand.isVisible || lastSide?.handDetails != cards || hand.frame.size != frame.size {
             hand.render(turns.padding(.bottom, 3).frame(height: frame.height, alignment: .bottom))
         }
         hand.present(frame)

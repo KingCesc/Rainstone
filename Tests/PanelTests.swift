@@ -193,6 +193,15 @@ func testPanels() throws {
     let center = CGPoint(x: 113, y: marked.bar * 2.5)
     precondition(marked.handPool(at: center, width: 227, cards: selected.handDetails) == nil)
     let hiddenCard = HandDetail(turn: 2, card: nil, generated: true, choiceSource: "GIFT_07", candidates: ["EX1_606"])
+    let unlocked = PanelState()
+    precondition(!unlocked.needsRightClickMonitor(groups: [], markers: []))
+    precondition(!unlocked.needsRightClickMonitor(groups: full.groups, markers: selected.handDetails))
+    precondition(unlocked.needsRightClickMonitor(groups: preview.groups, markers: []))
+    precondition(unlocked.needsRightClickMonitor(groups: [], markers: [hiddenCard]))
+    precondition(!PanelState(locked: true).needsRightClickMonitor(groups: preview.groups, markers: [hiddenCard]))
+    for state in [PanelState(folded: [.choices]), minimized] {
+        precondition(!state.needsRightClickMonitor(groups: panel(source, state: state).groups, markers: []))
+    }
     precondition(marked.handPool(at: center, width: 227, cards: [hiddenCard]) == "GIFT_07")
     precondition(marked.handPool(at: CGPoint(x: 10, y: center.y), width: 227, cards: [hiddenCard]) == nil)
     precondition(marked.handPool(at: CGPoint(x: center.x, y: marked.header), width: 227, cards: [hiddenCard]) == nil)
@@ -258,6 +267,13 @@ func testPanels() throws {
     let narrow = panel(large, width: 184, limit: limit)
     let offset = narrow.groups[0].cards.count
     let next = panel(large, width: 184, limit: limit, state: PanelState(page: 1))
+    let lastPool = Side(title: "", subtitle: "", remaining: ids.count, hand: 0, cards: ids.dropLast().map { card($0) } + [pool],
+                        warning: nil, attack: nil, graveyard: [], code: "deck")
+    for page in 0..<narrow.pages {
+        let state = PanelState(page: page)
+        let visible = panel(lastPool, width: 184, limit: limit, state: state)
+        precondition(state.needsRightClickMonitor(groups: visible.groups, markers: []) == (page == narrow.pages - 1))
+    }
     precondition(next.poolSource(at: next.header + next.bar) == large.cards[offset].id)
     precondition(narrow.pages > 1 && narrow.bar < full.bar && narrow.row == full.row)
     for size in CardRowSize.allCases {
