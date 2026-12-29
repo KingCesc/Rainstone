@@ -527,7 +527,7 @@ struct Dashboard: View {
                                 VStack(alignment: .leading, spacing: 12) {
                                     setting(.opponent, L("对手记牌器", "Opponent"))
                                     setting(.secrets, L("奥秘与排除依据", "Secret clues"))
-                                    setting(.attack, L("双方场攻", "Board attack"))
+                                    setting(AttackComponent.feature, AttackComponent.title)
                                     setting(.resources, L("资源与疲劳", "Resources & fatigue"))
                                 }
                             }

@@ -41,6 +41,28 @@ struct SecretNotice: Equatable {
     }
 }
 
+struct AttackComponent {
+    static let feature = TrackerFeature.attack
+    static let title = L("双方场攻", "Board attack")
+    private static let sample = (friendly: 9, opponent: 3)
+    private static let diameterRange: ClosedRange<CGFloat> = 33...46
+    let anchor: OverlayAnchor
+    let frame: CGRect
+    let input: AttackInput
+
+    init?(attack: Int?, friendly: Bool, options: OverlayOptions, preview: Bool, in bounds: CGRect, rightEdge: CGFloat) {
+        guard options.enabled.contains(Self.feature), attack != nil || preview else { return nil }
+        let value = attack ?? (friendly ? Self.sample.friendly : Self.sample.opponent)
+        let label = L("场攻 \(value)", "Board attack \(value)")
+        let diameter = min(Self.diameterRange.upperBound, max(Self.diameterRange.lowerBound, floor(bounds.height * 0.044)))
+        let inset = bounds.height * 0.3
+        let centerY = friendly ? bounds.minY + inset : bounds.maxY - inset
+        anchor = friendly ? .friendlyAttack : .opponentAttack
+        frame = CGRect(x: rightEdge - diameter, y: centerY - diameter / 2, width: diameter, height: diameter)
+        input = AttackInput(attack: value, diameter: diameter, label: attack == nil ? L("预览 · \(label)", "Preview · \(label)") : label)
+    }
+}
+
 struct TimerLayout {
     private let center: CGPoint
     private let clearance: CGFloat

@@ -95,13 +95,15 @@ make app APP="$(mktemp -d)/Rainstone.app"
 
 源码包和应用均不附带卡表、原始游戏数据或独立卡图文件。首次启动会从 [HearthstoneJSON](https://hearthstonejson.com/docs/cards.html) 自动下载数据。完整卡表包含中英双语卡牌资料、标准与狂野卡牌、衍生关系和卡池，缓存后可离线使用。卡图按需加载。
 
+想改浮窗样式，可从[场攻组件示例](docs/components.md)开始。运行 `make check-components` 即可在本地生成预览图。
+
 开发者可运行 `make test`。首次测试会将固定版本的原始数据下载到 `.build/data/`，与应用缓存相互独立。
 
 牌组解码遵循 [HearthSim 的牌组编码规范](https://hearthsim.info/docs/deckstrings/)，主牌表排除备牌。引入新机制或调整赛制时核对[标准系列](https://hearthstone.blizzard.com/en-us/expansions-adventures)，按需维护[卡表生成规则](Sources/CatalogBuilder.swift)、[发现与随机获取规则](Sources/DiscoveryRules.swift)，以及 `Sources/CardPools.swift` 的拼装和本局规则。
 
 ## 发布安装包
 
-本地运行 `make package` 会生成通用包 `.build/Rainstone-macOS.zip` 和同名 `.sha256` 校验文件。维护者可在 GitHub Actions 手动运行「macOS 安装包」测试构建。正式发布时，在 `Resources/Info.plist` 更新版本和构建号，提交到主分支，推送与版本号一致的标签，例如 `v2.13.0`。[工作流](.github/workflows/release.yml)会测试、打包、校验两个架构和签名，并在 GitHub Releases 附加安装包和校验文件。使用 Actions 自带的令牌，无需配置个人访问令牌。仓库可见性不会随发布改变。
+本地运行 `make package` 会生成通用包 `.build/Rainstone-macOS.zip` 和同名 `.sha256` 校验文件。维护者可在 GitHub Actions 手动运行「macOS 安装包」测试构建。正式发布时，在 `Resources/Info.plist` 更新版本和构建号，通过 PR 合并到 `main`，从验证通过的提交推送与版本号一致的标签，例如 `v2.13.0`。[工作流](.github/workflows/release.yml)会测试、打包、校验两个架构和签名，并在 GitHub Releases 附加安装包和校验文件。使用 Actions 自带的令牌，无需配置个人访问令牌。仓库可见性不会随发布改变。
 
 ## 许可与联系
 

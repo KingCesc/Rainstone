@@ -1,22 +1,5 @@
 import SwiftUI
 
-struct AttackCounter: View {
-    let attack: Int
-    let diameter: CGFloat
-
-    var body: some View {
-        VStack(spacing: -diameter * 0.05) {
-            Image(systemName: "bolt.fill").font(.system(size: diameter * 0.3)).foregroundStyle(Color.brass)
-            Text(String(attack)).font(.system(size: diameter * 0.46, weight: .bold, design: .rounded))
-                .foregroundStyle(Color.parchment)
-        }
-        .frame(width: diameter, height: diameter)
-        .background(Color.ink.opacity(0.92), in: Circle())
-        .overlay(Circle().strokeBorder(Color.mist.opacity(0.58), lineWidth: 1))
-        .accessibilityElement(children: .ignore).accessibilityLabel(L("场攻 \(attack)", "Board attack \(attack)"))
-    }
-}
-
 struct SecretCallout: View {
     let notice: SecretNotice
 
@@ -148,7 +131,7 @@ final class Widgets {
     private var lastOrder: [[Int?]] = [[], []]
     var moved: (OverlayAnchor, CGPoint, CGRect) -> Void = { _, _, _ in }
     private var lastTimers: [MatchTimer?] = [nil, nil]
-    private var lastAttack: [Int?] = [nil, nil]
+    private var lastAttack: [AttackInput?] = [nil, nil]
 
     private func showOrder(_ slots: [Int?], index: Int, in bounds: CGRect, opacity: Double) {
         let panel = orderPanels[index]
@@ -208,20 +191,20 @@ final class Widgets {
         } else {
             secrets.dismiss()
         }
-        let diameter = min(46, max(33, floor(bounds.height * 0.044)))
         let outer = bounds.maxX - inset - 9
-        let lowerAttack = bounds.minY + bounds.height * 0.3
         for (index, side) in [board.opponent, board.friendly].enumerated() {
             showOrder(options.enabled.contains(.entryOrder) ? side.entryOrder : [], index: index, in: bounds, opacity: options.opacity)
             let panel = attacks[index]
-            guard options.enabled.contains(.attack), let attack = side.attack else { panel.dismiss(); continue }
-            let y = index == 0 ? bounds.maxY - bounds.height * 0.3 : lowerAttack
-            let frame = CGRect(x: outer - diameter, y: y - diameter / 2, width: diameter, height: diameter)
-            if attack != lastAttack[index] || diameter != panel.frame.width {
-                panel.render(AttackCounter(attack: attack, diameter: diameter))
-                lastAttack[index] = attack
+            guard let component = AttackComponent(attack: side.attack, friendly: index == 1, options: options,
+                                                  preview: preview && !board.live, in: bounds, rightEdge: outer) else {
+                panel.dismiss()
+                continue
             }
-            place(panel, index == 0 ? .opponentAttack : .friendlyAttack, frame)
+            if component.input != lastAttack[index] {
+                panel.render(AttackCounter(input: component.input))
+                lastAttack[index] = component.input
+            }
+            place(panel, component.anchor, component.frame)
         }
         guard options.enabled.contains(.timer), let clock = board.clock else {
             for panel in timers { panel.dismiss() }

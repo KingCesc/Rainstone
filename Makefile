@@ -3,7 +3,8 @@ BINARY = .build/Ember
 SWIFTC = xcrun swiftc -target $(ARCH)-apple-macosx13.0 -swift-version 5 -module-cache-path .build/modules -O
 CORE = $(wildcard Sources/*.swift)
 UI = $(wildcard App/*.swift)
-TEST_UI = App/PanelLayout.swift App/HistoryModel.swift
+COMPONENTS = App/Palette.swift App/AttackCounter.swift
+TEST_UI = App/PanelLayout.swift App/HistoryModel.swift $(COMPONENTS)
 APP_BUNDLE = Rainstone.app
 APP = $(HOME)/Applications/$(APP_BUNDLE)
 CONTENTS = $(APP)/Contents
@@ -13,7 +14,7 @@ CARD_SOURCE = https://api.hearthstonejson.com/v1/$(CARD_VERSION)
 DATA = .build/data/$(CARD_VERSION)
 ICONSET = .build/Rainstone.iconset
 
-.PHONY: app data test run package
+.PHONY: app data test check-components run package
 app: $(BINARY) .build/Rainstone.icns Resources/Info.plist LICENSE THIRD_PARTY_NOTICES.md
 	mkdir -p "$(CONTENTS)/MacOS" "$(CONTENTS)/Resources"
 	cp "$(BINARY)" "$(CONTENTS)/MacOS/Ember"
@@ -51,7 +52,14 @@ $(DATA)/CardDefs.base.xml:
 	mkdir -p .build/modules
 	$(SWIFTC) $(CORE) $(UI) -o $@
 
-test: data .build/tests
+check-components: .build/attack-preview
+	.build/attack-preview
+
+.build/attack-preview: $(COMPONENTS) Tests/Components/AttackPreview.swift Makefile
+	mkdir -p .build/modules
+	$(SWIFTC) $(COMPONENTS) Tests/Components/AttackPreview.swift -o $@
+
+test: check-components data .build/tests
 	.build/tests -AppleLanguages '(zh-Hans)'
 	.build/tests -AppleLanguages '(en)'
 
