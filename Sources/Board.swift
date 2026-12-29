@@ -58,6 +58,7 @@ struct Side: Equatable {
     var entryOrder: [Int?] = []
     var secretReasons: [String] = []
     var targets: [String: CardTargets] = [:]
+    var zombeasts: [String: Card] = [:]
     var bottom: [CardRow] { bottomGroups.flatMap { $0 } }
 }
 
@@ -102,13 +103,16 @@ struct Board: Equatable {
             caption = deck == nil ? L("传统对战", "Constructed") : L("套牌预览", "Deck preview")
         }
 
+        let zombeasts = game?.friendlyZombeasts.mapValues { $0.resolve(in: catalog) } ?? [:]
         func rows(_ counts: [String: Int], generated: Set<String> = [], costs: [String: Int] = [:]) -> [CardRow] {
             counts.map { id, count in
-                let card = catalog.card(id: id)
+                let beast = zombeasts[id]
+                let card = beast?.card ?? catalog.card(id: id)
                 let cost = costs[id] ?? card?.cost
-                return CardRow(id: id, name: card?.name ?? id, cost: cost, rarity: card?.rarity ?? "",
+                let name = beast?.card.nameWithStats ?? card?.name ?? id
+                return CardRow(id: id, name: name, cost: cost, rarity: card?.rarity ?? "",
                                count: count, generated: generated.contains(id),
-                               costChange: (cost ?? 0) - (card?.cost ?? 0), hasPool: catalog.pools.supports(id))
+                               costChange: (cost ?? 0) - (beast?.baseCost ?? card?.cost ?? 0), hasPool: catalog.pools.supports(id))
             }.sorted { ($0.cost ?? Int.max, $0.name, $0.id) < ($1.cost ?? Int.max, $1.name, $1.id) }
         }
 
@@ -414,7 +418,8 @@ struct Board: Equatable {
                         field: mine.cards, effects: myEffects,
                         related: related, deathKnight: hero?.playerClass == "死亡骑士", choices: choices, extras: extras + shuffles,
                         choiceTitle: choiceTitle, choicePoolID: sourcePool, discoveries: discoveries, top: top, bottomGroups: bottomGroups,
-                        entryOrder: mine.order, targets: targets(deckRows + inHand + mine.cards + extras, context: poolContext))
+                        entryOrder: mine.order, targets: targets(deckRows + inHand + mine.cards + extras, context: poolContext),
+                        zombeasts: zombeasts.mapValues(\.card))
         let secrets = game?.opponentSecrets ?? []
         let report = game?.secretReport(in: catalog, hero: enemy?.playerClass)
         let theirs = game?.opponentGenerated ?? []

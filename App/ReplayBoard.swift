@@ -7,7 +7,7 @@ struct ReplayBoard: View {
     let catalog: Catalog
     var opponentOpeningIDs: Set<Int>?
     var opponentCoinID: Int?
-    @BoardState private var preview: String?
+    @BoardState private var preview: Card?
     @BoardState private var previewOnLeft = false
 
     var body: some View {
@@ -73,7 +73,7 @@ struct ReplayBoard: View {
             .clipShape(RoundedRectangle(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.brass.opacity(0.43)))
             .overlay(alignment: previewOnLeft ? .leading : .trailing) {
-                if let id = preview, let card = catalog.card(id: id) {
+                if let card = preview {
                     CardTip(card: card).padding(12).shadow(radius: 12).allowsHitTesting(false)
                 }
             }
@@ -82,11 +82,11 @@ struct ReplayBoard: View {
         }
     }
 
-    private func hover(_ id: String?, _ inside: Bool, left: Bool = false) {
+    private func hover(_ id: String?, _ inside: Bool, left: Bool = false, zombeast: Zombeast? = nil) {
         if inside {
             previewOnLeft = left
-            preview = id
-        } else if preview == id {
+            preview = zombeast?.resolve(in: catalog).card ?? id.flatMap { catalog.card(id: $0) }
+        } else if preview?.id == (zombeast?.id ?? id) {
             preview = nil
         }
     }
@@ -180,8 +180,9 @@ struct ReplayBoard: View {
         .padding(.horizontal, 8).frame(height: height)
     }
 
-    private func visibleCard(_ id: String, cost: Int?, height: CGFloat) -> some View {
-        let card = catalog.card(id: id)
+    private func visibleCard(_ id: String, cost: Int?, height: CGFloat, zombeast: Zombeast? = nil) -> some View {
+        let beast = zombeast?.resolve(in: catalog).card
+        let card = beast ?? catalog.card(id: id)
         let shape = RoundedRectangle(cornerRadius: 7)
         return art(id, fallback: "sparkles")
             .frame(height: height)
@@ -193,7 +194,7 @@ struct ReplayBoard: View {
                 }
             }
             .overlay(alignment: .bottom) {
-                Text(card?.name ?? id).font(.system(size: min(14, height * 0.2), weight: .semibold))
+                Text(beast?.nameWithStats ?? card?.name ?? id).font(.system(size: min(14, height * 0.2), weight: .semibold))
                     .lineLimit(2).minimumScaleFactor(0.76).multilineTextAlignment(.center)
                     .foregroundStyle(Color.parchment).padding(3).frame(maxWidth: .infinity)
                     .background(Color.ink.opacity(0.88))
@@ -209,7 +210,7 @@ struct ReplayBoard: View {
             ForEach(Array(side.hand.enumerated()), id: \.element.id) { index, unit in
                 Group {
                     if let id = unit.card {
-                        visibleCard(id, cost: unit.cost, height: height)
+                        visibleCard(id, cost: unit.cost, height: height, zombeast: unit.zombeast)
                     } else {
                         let shape = RoundedRectangle(cornerRadius: 7)
                         let mark = unit.handMark(originalIDs: originalIDs, coinID: opponentCoinID)
@@ -233,7 +234,7 @@ struct ReplayBoard: View {
                             .padding(2).background(Color.ink.opacity(0.94), in: RoundedRectangle(cornerRadius: 4))
                     }
                 }
-                .onHover { hover(unit.choiceSource ?? unit.card, $0, left: index >= count / 2) }
+                .onHover { hover(unit.choiceSource ?? unit.card, $0, left: index >= count / 2, zombeast: unit.zombeast) }
             }
         }.frame(width: width, height: height)
     }
@@ -269,7 +270,7 @@ struct ReplayBoard: View {
                         .lineLimit(1).minimumScaleFactor(0.68).foregroundStyle(Color.parchment)
                 }
                 .frame(width: cardWidth).contentShape(Rectangle())
-                .onHover { hover(unit.card, $0, left: index >= count / 2) }
+                .onHover { hover(unit.card, $0, left: index >= count / 2, zombeast: unit.zombeast) }
             }
         }.frame(width: width, height: height)
     }
