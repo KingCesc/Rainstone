@@ -1,6 +1,31 @@
 import CoreGraphics
 import Foundation
 
+func testAttackComponent() {
+    let bounds = CGRect(x: 100, y: -100, width: 1200, height: 800)
+    var options = OverlayOptions()
+    func component(_ value: Int?, friendly: Bool = true, preview: Bool = false) -> AttackComponent? {
+        AttackComponent(attack: value, friendly: friendly, options: options, preview: preview,
+                        in: bounds, rightEdge: bounds.maxX)
+    }
+    precondition(AttackComponent.feature.rawValue == "attack")
+    precondition(AttackComponent.title == (L10n.isEnglish ? "Board attack" : "双方场攻"))
+    precondition(component(nil) == nil)
+    let zero = component(0)!
+    precondition(zero.anchor == .friendlyAttack && zero.input.attack == 0)
+    precondition(zero.input.label == (L10n.isEnglish ? "Board attack 0" : "场攻 0"))
+    precondition(component(0, preview: true)?.input == zero.input)
+    let sample = component(nil, friendly: false, preview: true)!
+    precondition(sample.anchor == .opponentAttack && sample.input.attack > 0)
+    precondition(sample.input.label.contains(L10n.isEnglish ? "Preview" : "预览"))
+    options.move(zero.anchor, topLeft: CGPoint(x: 400, y: 500), in: bounds)
+    let moved = options.frame(zero.anchor, default: zero.frame, in: bounds)
+    precondition(moved.minX == 400 && moved.maxY == 500)
+    precondition(options.frame(sample.anchor, default: sample.frame, in: bounds) == sample.frame)
+    options.enabled.remove(.attack)
+    precondition(component(5) == nil && component(nil, preview: true) == nil)
+}
+
 func testPanels() throws {
     let suite = UUID().uuidString
     let defaults = UserDefaults(suiteName: suite)!
@@ -321,7 +346,10 @@ func testPanels() throws {
     records.tab = .deck
     precondition(recorded == ids && records.page == 0 && panel(longHistory, state: records).height == full.height)
 
-    for (width, height, standardWidth, largeWidth) in [(1800.0, 1034.0, 205.0, 235.0), (1280, 720, 164, 188), (1024, 640, 164, 188), (2560, 1080, 227, 260)] {
+    for (width, height, standardWidth, largeWidth, diameter) in [
+        (1800.0, 1034.0, 205.0, 235.0, 45.0), (1280, 720, 164, 188, 33),
+        (1024, 640, 164, 188, 33), (2560, 1080, 227, 260, 46)
+    ] {
         let bounds = CGRect(x: -300, y: 35, width: width, height: height)
         precondition(CardRowSize.small.panelWidth(in: bounds) == standardWidth)
         precondition(CardRowSize.normal.panelWidth(in: bounds) == standardWidth)
@@ -354,14 +382,20 @@ func testPanels() throws {
         let right = bounds.maxX - inset - 9
         let layout = TimerLayout(in: bounds, rightEdge: right)
         let buttonY = bounds.midY + height * 0.045
-        let radius = max(33, min(46, floor(height * 0.044))) / 2
+        let ours = AttackComponent(attack: 9, friendly: true, options: secretOptions, preview: false, in: bounds, rightEdge: right)!
+        let theirs = AttackComponent(attack: 3, friendly: false, options: secretOptions, preview: false, in: bounds, rightEdge: right)!
+        precondition(ours.frame.midY == bounds.minY + height * 0.3 && theirs.frame.midY == bounds.maxY - height * 0.3)
+        for component in [ours, theirs] {
+            precondition(bounds.contains(component.frame) && component.frame.maxX == right)
+            precondition(component.input.diameter == diameter && component.frame.size == CGSize(width: diameter, height: diameter))
+        }
         for extra in [false, true] {
             let top = layout.frame(friendly: false, extraCounters: extra)
             let bottom = layout.frame(friendly: true, extraCounters: extra)
             precondition(bounds.contains(top) && bounds.contains(bottom) && top.midX == bottom.midX && top.maxX <= right)
             precondition(abs(top.midX - min(bounds.midX + height * 0.55, right - top.width / 2)) <= 1)
             precondition(top.minY > buttonY + height * 0.046 && bottom.maxY < buttonY - height * 0.046)
-            precondition(top.maxY < bounds.midY + height * 0.2 - radius && bottom.minY > bounds.midY - height * 0.2 + radius)
+            precondition(top.maxY < theirs.frame.minY && bottom.minY > ours.frame.maxY)
         }
     }
 }

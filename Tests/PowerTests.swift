@@ -4,8 +4,9 @@ func testPower() throws {
     var game = PowerGame()
     let catalog = try Catalog(url: testCatalogURL)
     let prefix = "D 00:00:00.0000000 "
+    let powerPrefix = prefix + "GameState.DebugPrintPower() -     "
     func power(_ body: String) {
-        game.consume(prefix + "GameState.DebugPrintPower() -     " + body)
+        game.consume(powerPrefix + body)
     }
     func mode(_ type: String) {
         game.consume(prefix + "GameState.DebugPrintGame() - GameType=" + type)
@@ -839,9 +840,24 @@ func testPower() throws {
         game.consume(options + proxy)
         game.consume(chosen + "id=9 EntitiesCount=1")
         game.consume(chosen + proxy)
-        power("SHOW_ENTITY - Updating Entity=185 CardID=MEND_046")
-        power("tag=CARDTYPE value=MINION")
-        power("tag=ZONE value=GRAVEYARD")
+        let beforeProxy = game
+        func hiddenChoice(_ card: String) -> PowerGame {
+            var choice = beforeProxy
+            for event in ["SHOW_ENTITY - Updating Entity=185 CardID=\(card)", "tag=CARDTYPE value=MINION", "tag=ZONE value=GRAVEYARD"] {
+                choice.consume(powerPrefix + event)
+            }
+            return choice
+        }
+        func attackInput(_ game: PowerGame) -> AttackInput {
+            let state = TrackerState(live: Match(game: game, deck: nil, time: ""))
+            let opponent = Board(state: state, catalog: catalog, manual: nil).opponent
+            let bounds = CGRect(x: 0, y: 0, width: 1280, height: 720)
+            return AttackComponent(attack: opponent.attack, friendly: false, options: OverlayOptions(),
+                                   preview: false, in: bounds, rightEdge: bounds.maxX)!.input
+        }
+        let alternate = hiddenChoice("OTHER_MINION")
+        game = hiddenChoice("MEND_046")
+        precondition(attackInput(game) == attackInput(alternate))
         precondition(game.opponentGraveyard["MEND_046"] == nil)
         power("tag=LINKED_ENTITY value=184")
         power("tag=CREATOR value=183")
