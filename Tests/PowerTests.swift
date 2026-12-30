@@ -59,6 +59,37 @@ func testPower() throws {
 
     do {
         let initial = game
+        let deck = Deck(code: Data([0, 1, 1, 1, 7, 0, 1, 187, 2, 0]).base64EncodedString(), name: "测试套牌")!
+        for player in [1, 2] {
+            let opponent = player == 1 ? 2 : 1
+            power("CREATE_GAME")
+            for id in [4, 5] { create(id, player, "DECK") }
+            for id in [6, 7] { create(id, opponent, "DECK") }
+            power("TAG_CHANGE Entity=1 tag=STATE value=RUNNING")
+            mode("GT_RANKED")
+            show(6, "JAIL_430", "DECK")
+            power("TAG_CHANGE Entity=1 tag=TURN value=1")
+            power("TAG_CHANGE Entity=6 tag=ZONE value=HAND")
+            power("TAG_CHANGE Entity=6 tag=ZONE_POSITION value=1")
+            precondition(game.localPlayer == nil)
+            show(4, "CS2_029", "HAND")
+            create(8, opponent, "HAND")
+            precondition(game.localPlayer == player && game.removed == ["CS2_029": 1])
+            precondition(game.friendlyHandCount == 1 && game.friendlyDeckCount == 1)
+            precondition(game.opponentHandCount == 2 && game.opponentDeckCount == 1)
+            let match = Match(game: game, deck: deck, time: "")
+            let board = Board(state: TrackerState(live: match), catalog: catalog, manual: nil)
+            precondition(board.friendly.warning == nil && board.friendly.cards.first?.count == 1)
+            precondition(board.friendly.hand == 1 && board.friendly.remaining == 1)
+            precondition(board.friendly.unrevealedShuffles.isEmpty && board.friendly.extras.isEmpty)
+            precondition(board.opponent.handDetails.allSatisfy { $0.card == nil })
+            precondition(game.replaySide(friendly: false).hand.allSatisfy { $0.card == nil })
+        }
+        game = initial
+    }
+
+    do {
+        let initial = game
         power("Player EntityID=2 PlayerID=1")
         power("Player EntityID=3 PlayerID=2")
         game.consume(prefix + "GameState.DebugPrintGame() - PlayerID=1, PlayerName=UNKNOWN")

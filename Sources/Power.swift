@@ -1325,7 +1325,7 @@ struct PowerGame {
             if entity.handAttack == nil { entity.handAttack = entity.attack }
             if entity.handHealth == nil { entity.handHealth = entity.health }
             if entity.firstHand == nil { entity.firstHand = entity.player }
-            if localPlayer == nil, entity.initialDeck != nil, entity.card != nil {
+            if localPlayer == nil, current == id, entity.initialDeck != nil, entity.card != nil {
                 localPlayer = entity.player
             }
         }
