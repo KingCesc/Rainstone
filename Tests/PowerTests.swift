@@ -59,6 +59,70 @@ func testPower() throws {
 
     do {
         let initial = game
+        func verifyAttack(_ friendly: Int, _ opponent: Int) {
+            precondition(game.friendlyAttack == friendly && game.opponentAttack == opponent)
+            let match = Match(game: game, deck: nil, time: "")
+            let board = Board(state: TrackerState(live: match), catalog: catalog, manual: nil)
+            precondition(board.friendly.attack == friendly && board.opponent.attack == opponent)
+        }
+        for player in [1, 2] {
+            let opponent = player == 1 ? 2 : 1
+            power("CREATE_GAME")
+            create(4, player, "DECK")
+            show(4, "START", "HAND")
+            mode("GT_RANKED")
+            for id in 5...8 {
+                create(id, player, "PLAY", "MINION_\(id)")
+                power("tag=CARDTYPE value=MINION")
+                power("tag=ATK value=3")
+                power("tag=HEALTH value=2")
+            }
+            create(9, opponent, "PLAY", "OTHER_MINION")
+            power("tag=CARDTYPE value=MINION")
+            power("tag=ATK value=5")
+            power("tag=HEALTH value=5")
+            verifyAttack(12, 5)
+            for id in [5, 6] { power("TAG_CHANGE Entity=\(id) tag=WINDFURY value=1") }
+            verifyAttack(18, 5)
+            precondition(game.replaySide(friendly: true).field.map(\.attack) == [3, 3, 3, 3])
+            let changes = [
+                ("TAG_CHANGE Entity=9 tag=WINDFURY value=1", 18, 10),
+                ("TAG_CHANGE Entity=5 tag=MEGA_WINDFURY value=1", 24, 10),
+                ("TAG_CHANGE Entity=5 tag=MEGA_WINDFURY value=0", 18, 10),
+                ("TAG_CHANGE Entity=5 tag=WINDFURY value=0", 15, 10),
+                ("TAG_CHANGE Entity=6 tag=MEGA_WINDFURY value=1", 21, 10),
+                ("TAG_CHANGE Entity=6 tag=WINDFURY value=0", 21, 10),
+                ("TAG_CHANGE Entity=6 tag=MEGA_WINDFURY value=0", 12, 10)
+            ]
+            for (event, friendly, opponent) in changes {
+                power(event)
+                verifyAttack(friendly, opponent)
+            }
+            for event in ["TAG_CHANGE Entity=5 tag=WINDFURY value=1",
+                          "TAG_CHANGE Entity=5 tag=MEGA_WINDFURY value=1",
+                          "CHANGE_ENTITY - Updating Entity=5 CardID=TRANSFORMED",
+                          "tag=ATK value=3", "tag=HEALTH value=2"] { power(event) }
+            verifyAttack(12, 10)
+            power("TAG_CHANGE Entity=9 tag=WINDFURY value=0")
+            verifyAttack(12, 5)
+            create(10, player, "PLAY", "HERO_06")
+            power("tag=CARDTYPE value=HERO")
+            power("tag=ATK value=3")
+            power("tag=WINDFURY value=1")
+            create(11, player, "PLAY", "WEAPON")
+            power("tag=CARDTYPE value=WEAPON")
+            power("tag=ATK value=3")
+            power("tag=WINDFURY value=1")
+            verifyAttack(18, 5)
+            precondition(game.friendlyHeroAttack == 6 && game.replaySide(friendly: true).weapon?.attack == 3)
+            power("CREATE_GAME")
+            precondition(game.friendlyAttack == 0 && game.opponentAttack == 0)
+        }
+        game = initial
+    }
+
+    do {
+        let initial = game
         let deck = Deck(code: Data([0, 1, 1, 1, 7, 0, 1, 187, 2, 0]).base64EncodedString(), name: "测试套牌")!
         for player in [1, 2] {
             let opponent = player == 1 ? 2 : 1

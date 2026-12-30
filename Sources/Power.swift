@@ -101,6 +101,10 @@ struct Discovery: Equatable {
 }
 
 private struct PowerEntity {
+    private static let normalAttackCount = 1
+    private static let windfuryAttackCount = 2
+    private static let megaWindfuryAttackCount = 4
+
     var player: Int?
     var zone = ""
     var card: String?
@@ -150,6 +154,8 @@ private struct PowerEntity {
     var excavated = false
     var type = ""
     var attack: Int?
+    var windfury = false
+    var megaWindfury = false
     var health: Int?
     var armor = 0
     var taunt = false
@@ -180,7 +186,8 @@ private struct PowerEntity {
     var boardAttack: Int {
         guard zone == "PLAY", type == "MINION" || type == "HERO", !destroyed, !dormant else { return 0 }
         if let health, damage >= health { return 0 }
-        return max(0, attack ?? 0)
+        let attacks = megaWindfury ? Self.megaWindfuryAttackCount : windfury ? Self.windfuryAttackCount : Self.normalAttackCount
+        return max(0, attack ?? 0) * attacks
     }
 
     var inOriginalDeck: Bool {
@@ -203,6 +210,8 @@ private struct PowerEntity {
         if opening == .coin && !OpeningCard.isCoin(id) { opening = nil }
         if let card, card != id {
             attack = nil
+            windfury = false
+            megaWindfury = false
             handAttack = nil
             handHealth = nil
             cost = nil
@@ -1230,6 +1239,8 @@ struct PowerGame {
             entity.cost = Int(field)
             if tag.contains(" DEF CHANGE") { entity.definedCost = entity.cost }
         case "tag=ATK": entity.attack = Int(field)
+        case "tag=WINDFURY": entity.windfury = field == "1"
+        case "tag=MEGA_WINDFURY": entity.megaWindfury = field == "1"
         case "tag=HEALTH", "tag=DURABILITY": entity.health = Int(field)
         case "tag=ARMOR": entity.armor = Int(field) ?? 0
         case "tag=TAUNT": entity.taunt = field == "1"
