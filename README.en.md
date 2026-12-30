@@ -6,6 +6,8 @@
 
 Rainstone is an unofficial Hearthstone deck tracker for macOS 13 and later. It reads local game logs to power in-game overlays, deck management, card search and replays.
 
+**[Stable release v3.0.0 (build 48)](https://github.com/KingCesc/Rainstone/releases/tag/v3.0.0)** · [Download and install](#getting-started)
+
 > **Disclaimer.** The author shares Rainstone solely for learning and technical discussion. This statement of purpose does not limit the rights granted under [GPL-3.0-only](LICENSE) or imply approval by the game operator.
 >
 > If you cannot confirm that the game terms for your region and any applicable tournament rules allow log reading and real-time assistance, do not use Rainstone during matches. See [game and asset risks](docs/legal.md) (in Chinese).
@@ -20,7 +22,7 @@ The language setting is available starting with v2.13.0. If you have an earlier 
 
 ## Features
 
-You can [build the **v3.0.0 beta (build 48)** from source](#building-from-source). The [latest download](#getting-started) is still the stable v2.13.0 release. The beta supports live tracking, replays and history filters for Ranked, Friendly, Casual and Arena games, including Underground Arena.
+Version 3.0.0 extends live tracking and replays from Ranked to Friendly, Casual and Arena games, including Underground Arena. You can filter **Match History** by game mode.
 
 - **Constructed games.** Rainstone uses the deck selected for this match. If a Friendly or Casual game has no selection on record and only one deck fits, the overlay marks it as **Likely**. You can also choose a deck from the menu on the **Live Match** page.
 - **Arena.** To see your remaining deck and draw odds, enable [`Arena.log`](docs/installation.md#核对游戏日志) before drafting. Rainstone checks the active 30-card draft recorded before the game against your class, known starting cards and remaining deck size. If the list is missing, incomplete or inconsistent with the match, you’ll see only cards that have left your deck. Arena ignores pinned decks and is excluded from Constructed stats. Rainstone shows public information and your actual choices without predicting Discover options or possible Secrets.
@@ -68,9 +70,9 @@ Rainstone is an independent project with no affiliation or partnership with Fire
 >
 > This software is provided as is, with no guarantee of accurate statistics, complete data or account safety. Unless required by law or agreed to in writing, the authors and copyright holders are not liable for losses arising from the use of this software or the inability to use it. The open-source license does not cover third-party game content or trademarks. See [sections 15–17 of the license](LICENSE), the [privacy notice](PRIVACY.md) and [risks related to the game and its assets](docs/legal.md).
 
-**[Download the latest Rainstone release](https://github.com/KingCesc/Rainstone/releases/latest/download/Rainstone-macOS.zip)** · [All releases and SHA-256 checksums](https://github.com/KingCesc/Rainstone/releases)
+**[Download the latest Rainstone release](https://github.com/KingCesc/Rainstone/releases/latest/download/Rainstone-macOS.zip)** · [SHA-256 checksum](https://github.com/KingCesc/Rainstone/releases/latest/download/Rainstone-macOS.zip.sha256) · [All releases](https://github.com/KingCesc/Rainstone/releases)
 
-The same download works on Apple silicon and Intel Macs running macOS 13 or later. Unzip the archive and drag `Rainstone.app` into `~/Applications/`. If the repository is private, sign in to a GitHub account with access before downloading. The app uses an ad hoc signature and has not been notarized by Apple. Read the [installation and permissions guide](docs/installation.md#下载安装包) before opening it.
+The same download works on Apple silicon and Intel Macs running macOS 13 or later. Unzip the archive and drag `Rainstone.app` into `~/Applications/`. The app uses an ad hoc signature and has not been notarized by Apple. Read the [installation and permissions guide](docs/installation.md#下载安装包) before opening it.
 
 Rainstone downloads card data on first launch. In Chinese, Standard cards become available first. In English, the app waits for the full catalog. Rainstone checks for new card data at startup and every six hours while running. Balance changes and new cards typically appear without an app update. Open **About** in the sidebar to check the current catalog version.
 
@@ -109,7 +111,7 @@ Deck decoding follows the [HearthSim deckstring specification](https://hearthsim
 
 Run `make package` locally to create the universal archive `.build/Rainstone-macOS.zip` and its `.sha256` checksum file. Maintainers can also run **macOS 安装包** manually in GitHub Actions to test a build.
 
-For a release, update the version and build number in `Resources/Info.plist`, merge the change into `main` through a pull request, then tag the verified commit with the matching version, such as `v2.13.0`. The [release workflow](.github/workflows/release.yml) runs tests, packages the app, verifies both architectures and the signature, and attaches the archive and checksum to a GitHub Release. It uses the built-in Actions token, so no personal access token is needed. Publishing a release leaves repository visibility unchanged.
+For a release, update the version and build number in `Resources/Info.plist`, merge the change into `main` through a pull request, then tag the verified commit with the matching version, such as `v3.0.0`. The [release workflow](.github/workflows/release.yml) runs tests, packages the app, verifies both architectures and the signature, and attaches the archive and checksum to a GitHub Release. It uses the built-in Actions token, so no personal access token is needed. Publishing a release leaves repository visibility unchanged.
 
 ## License and contact
 
